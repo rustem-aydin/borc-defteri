@@ -342,7 +342,7 @@ export function LoadingOverlay({
 }: LoadingOverlayProps) {
   const opacity = useSharedValue(0);
   const backgroundColor = useColor('background');
-  const cardColor = useColor('surfaceContainerLowest');
+  const cardColor = useColor('surfaceContainer');
 
   useEffect(() => {
     opacity.value = withTiming(visible ? 1 : 0, {

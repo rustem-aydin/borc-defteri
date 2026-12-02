@@ -1,5 +1,10 @@
 name: CI
 
+env:
+  # Jest tarih hesaplarını yerel takvim gününe göre doğrular; UTC'de eski
+  # hatalı gün sayımı testten kaçıyordu.
+  TZ: Europe/Istanbul
+
 on:
   pull_request:
     branches: [master]
