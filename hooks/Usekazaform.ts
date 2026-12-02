@@ -20,8 +20,14 @@ export interface ManualCounts {
 // ─── Helpers ───────────────────────────────────────────────────────
 
 function daysBetween(start: Date, end: Date): number {
-  const ms = end.getTime() - start.getTime();
-  return Math.max(0, Math.floor(ms / (1000 * 60 * 60 * 24)));
+  // Takvim günü say: yerel saat dilimi/DST farkları sayıyı değiştirmesin.
+  const startUtc = Date.UTC(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate(),
+  );
+  const endUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  return Math.max(0, Math.round((endUtc - startUtc) / (1000 * 60 * 60 * 24)));
 }
 
 export function validateManualCounts(counts: Record<string, number>): { valid: boolean; error?: string } {

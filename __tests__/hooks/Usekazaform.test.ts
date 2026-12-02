@@ -31,8 +31,8 @@ describe("calculate", () => {
       totalNifasDays: 0,
     });
 
-    // From 2012-01-01 to 2020-01-01 = 2921 days
-    const expectedDays = 2921;
+    // From 2012-01-01 to 2020-01-01 = 2922 calendar days (2012 and 2016 leap)
+    const expectedDays = 2922;
     expect(result.sabah).toBe(expectedDays);
     expect(result.ogle).toBe(expectedDays);
     expect(result.ikindi).toBe(expectedDays);
@@ -51,12 +51,12 @@ describe("calculate", () => {
       totalNifasDays: 40,
     });
 
-    // Total days: 2921
-    // Months: 2921 / 30 = 97.366...
-    // Hayz deduction: 97.366... * 7 = 681.566... → 682 (rounded)
+    // Total days: 2922
+    // Months: 2922 / 30 = 97.4
+    // Hayz deduction: 97.4 * 7 = 681.8 → 682 (rounded)
     // Nifas: 40
-    // Result: 2921 - 682 - 40 = 2199
-    expect(result.sabah).toBe(2199);
+    // Result: 2922 - 682 - 40 = 2200
+    expect(result.sabah).toBe(2200);
   });
 
   it("excludes vitir when vitrEnabled is false", () => {

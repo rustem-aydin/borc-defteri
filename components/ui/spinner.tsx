@@ -75,39 +75,41 @@ interface AnimatedShapeProps {
   style: ViewStyle;
 }
 
-const AnimatedDot = React.memo(
-  ({ anim, color, size, style }: AnimatedShapeProps) => {
-    const animatedStyle = useAnimatedStyle(() => ({
-      opacity: anim.value,
-    }));
-    return (
-      <Animated.View
-        style={[
-          style,
-          { width: size, height: size, backgroundColor: color },
-          animatedStyle,
-        ]}
-      />
-    );
-  }
-);
+const AnimatedDot = React.memo(function AnimatedDot({
+  anim,
+  color,
+  size,
+  style,
+}: AnimatedShapeProps) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: anim.value,
+  }));
+  return (
+    <Animated.View
+      style={[
+        style,
+        { width: size, height: size, backgroundColor: color },
+        animatedStyle,
+      ]}
+    />
+  );
+});
 
-const AnimatedBar = React.memo(
-  ({ anim, color, size, style }: AnimatedShapeProps) => {
-    const animatedStyle = useAnimatedStyle(() => ({
-      opacity: anim.value,
-    }));
-    return (
-      <Animated.View
-        style={[
-          style,
-          { width: size / 6, height: size, backgroundColor: color },
-          animatedStyle,
-        ]}
-      />
-    );
-  }
-);
+const AnimatedBar = React.memo(function AnimatedBar({
+  anim,
+  color,
+  size,
+  style,
+}: AnimatedShapeProps) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: anim.value,
+  }));
+  return (
+    <Animated.View
+      style={[style, { width: size / 6, height: size, backgroundColor: color }, animatedStyle]}
+    />
+  );
+});
 
 // Main Spinner Component
 export function Spinner({
@@ -146,8 +148,8 @@ export function Spinner({
   // --- END FIX ---
 
   // Theme colors
-  const primaryColor = useColor('text');
-  const textColor = useColor('text');
+  const primaryColor = useColor('onSurface');
+  const textColor = useColor('onSurface');
 
   const config = sizeConfig[size];
   const spinnerColor = color || primaryColor;
@@ -340,7 +342,7 @@ export function LoadingOverlay({
 }: LoadingOverlayProps) {
   const opacity = useSharedValue(0);
   const backgroundColor = useColor('background');
-  const cardColor = useColor('card');
+  const cardColor = useColor('surfaceContainer');
 
   useEffect(() => {
     opacity.value = withTiming(visible ? 1 : 0, {
@@ -398,7 +400,7 @@ export function ButtonSpinner({
   variant = 'default',
   color,
 }: Omit<SpinnerProps, 'label' | 'showLabel'>) {
-  const primaryForegroundColor = useColor('primaryForeground');
+  const primaryForegroundColor = useColor('onPrimary');
 
   return (
     <Spinner
