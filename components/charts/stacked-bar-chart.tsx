@@ -2,6 +2,7 @@ import { useColor } from '@/hooks/useColor';
 import { useEffect, useState } from 'react';
 import { LayoutChangeEvent, View, ViewStyle } from 'react-native';
 import Animated, {
+  SharedValue,
   useAnimatedProps,
   useSharedValue,
   withTiming,
@@ -10,6 +11,63 @@ import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
 
 // Animated SVG Components
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
+
+interface SegmentProps {
+  progress: SharedValue<number>;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fill: string;
+}
+
+function HorizontalSegment({
+  progress,
+  x,
+  y,
+  width,
+  height,
+  fill,
+}: SegmentProps) {
+  const animatedProps = useAnimatedProps(() => ({
+    width: progress.value * width,
+  }));
+
+  return (
+    <AnimatedRect
+      x={x}
+      y={y}
+      height={height}
+      fill={fill}
+      rx={2}
+      animatedProps={animatedProps}
+    />
+  );
+}
+
+function VerticalSegment({
+  progress,
+  x,
+  y,
+  width,
+  height,
+  fill,
+}: SegmentProps) {
+  const animatedProps = useAnimatedProps(() => ({
+    height: progress.value * height,
+    y: y + height - progress.value * height,
+  }));
+
+  return (
+    <AnimatedRect
+      x={x}
+      width={width}
+      fill={fill}
+      rx={2}
+      animatedProps={animatedProps}
+    />
+  );
+}
 
 interface ChartConfig {
   width?: number;
@@ -57,7 +115,7 @@ export const StackedBarChart = ({
   const chartWidth = containerWidth || config.width || 300;
 
   const primaryColor = useColor('primary');
-  const mutedColor = useColor('mutedForeground');
+  const mutedColor = useColor('onSurfaceVariant');
 
   const animationProgress = useSharedValue(0);
 
@@ -139,21 +197,17 @@ export const StackedBarChart = ({
                   const segmentWidth = (value / maxValue) * innerChartWidth;
                   const x = padding + cumulativeWidth;
 
-                  const segmentAnimatedProps = useAnimatedProps(() => ({
-                    width: animationProgress.value * segmentWidth,
-                  }));
-
                   cumulativeWidth += segmentWidth;
 
                   return (
-                    <AnimatedRect
+                    <HorizontalSegment
                       key={`segment-${itemIndex}-${valueIndex}`}
+                      progress={animationProgress}
                       x={x}
                       y={y}
+                      width={segmentWidth}
                       height={barHeight}
                       fill={seriesColors[valueIndex]}
-                      rx={2}
-                      animatedProps={segmentAnimatedProps}
                     />
                   );
                 })}
@@ -241,25 +295,17 @@ export const StackedBarChart = ({
                 const segmentHeight = (value / maxValue) * chartHeight;
                 const y = height - padding - cumulativeHeight - segmentHeight;
 
-                const segmentAnimatedProps = useAnimatedProps(() => ({
-                  height: animationProgress.value * segmentHeight,
-                  y:
-                    height -
-                    padding -
-                    cumulativeHeight -
-                    animationProgress.value * segmentHeight,
-                }));
-
                 cumulativeHeight += segmentHeight;
 
                 return (
-                  <AnimatedRect
+                  <VerticalSegment
                     key={`segment-${itemIndex}-${valueIndex}`}
+                    progress={animationProgress}
                     x={x}
+                    y={y}
                     width={barWidth}
+                    height={segmentHeight}
                     fill={seriesColors[valueIndex]}
-                    rx={2}
-                    animatedProps={segmentAnimatedProps}
                   />
                 );
               })}

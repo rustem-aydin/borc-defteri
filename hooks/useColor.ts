@@ -1,8 +1,8 @@
-import { Colors } from "@/constants/theme";
+import { C, DARK, type ColorScheme } from "@/constants/colors";
 import { useColorScheme } from "react-native";
 
 export function useColor(
-  colorName: keyof typeof Colors.light & keyof typeof Colors.dark,
+  colorName: keyof ColorScheme,
   props?: { light?: string; dark?: string },
 ) {
   const theme = useColorScheme() ?? "light";
@@ -11,6 +11,6 @@ export function useColor(
   if (colorFromProps) {
     return colorFromProps;
   } else {
-    return Colors[theme][colorName];
+    return (theme === "dark" ? DARK : C)[colorName];
   }
 }

@@ -27,8 +27,8 @@ export const Text = forwardRef<React.ComponentRef<typeof RNText>, TextProps>(
     { variant = 'body', lightColor, darkColor, style, children, ...props },
     ref
   ) => {
-    const textColor = useColor('text', { light: lightColor, dark: darkColor });
-    const mutedColor = useColor('textMuted');
+    const textColor = useColor('onSurface', { light: lightColor, dark: darkColor });
+    const mutedColor = useColor('onSurfaceVariant');
 
     const getTextStyle = (): TextStyle => {
       const baseStyle: TextStyle = {
