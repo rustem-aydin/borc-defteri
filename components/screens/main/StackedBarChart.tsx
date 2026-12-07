@@ -33,6 +33,8 @@ const TOOLTIP_GAP = 6;
 const COLUMN_WIDTH = 46;
 /** Solda sabit duran eksen şeridi (değer etiketleri). */
 const AXIS_WIDTH = 36;
+/** Eksen şeridi ScrollView'un solunda durur: kart merkezine göre yarım şerit. */
+const AXIS_SHIFT = AXIS_WIDTH / 2;
 const CHART_HEIGHT = 220;
 const PADDING_TOP = 24;
 const PADDING_BOTTOM = 40;
@@ -130,6 +132,8 @@ export function StackedBarChart({
   const didMountScroll = useRef(false);
 
   const [viewportWidth, setViewportWidth] = useState(0);
+  // ScrollView içeriğinin gerçekten ölçüldüğü an: mount merkezlemesi buna bağlı.
+  const [contentWidth, setContentWidth] = useState(0);
   const [tooltipVisible, setTooltipVisible] = useState(false);
   const [dailyTarget, setDailyTarget] = useState<number>(5);
   const [tooltipAnchor, setTooltipAnchor] = useState<{
@@ -163,33 +167,75 @@ export function StackedBarChart({
     };
   }, []);
 
-  // İlk ve son günün ortalanabilmesi için iki yana yarım ekran dolgu.
-  const sidePadding = Math.max(0, viewportWidth / 2 - COLUMN_WIDTH / 2);
+  // Dolgu, ilk/son günün de KARTIN ortasına gelebilmesini sağlar. ScrollView
+  // soldaki eksen şeridinin yanında başladığı için sol dolgu yarım şerit
+  // kısa, sağ dolgu yarım şerit uzundur; böylece orta da kart merkezinde kalır.
+  const paddingLeft = Math.max(
+    0,
+    viewportWidth / 2 - AXIS_SHIFT - COLUMN_WIDTH / 2,
+  );
+  const paddingRight = Math.max(
+    0,
+    viewportWidth / 2 + AXIS_SHIFT - COLUMN_WIDTH / 2,
+  );
   const daysWidth = data.length * COLUMN_WIDTH;
   const chartHeight = CHART_HEIGHT - PADDING_TOP - PADDING_BOTTOM;
   const bottomY = PADDING_TOP + chartHeight;
   const selectedIndex = data.findIndex((item) => item.key === selectedKey);
 
   // Seçim değişince (ve ilk yerleşimde) seçili günü tam ortaya kaydır.
+  //
+  // İlk merkezleme, ScrollView içeriği ölçülMEDEN çağrılırsa yutulur. Bu
+  // yüzden mount bayrağı yalnız gerçek scrollTo çağrısından sonra işaretlenir;
+  // içerik hazır değilse onContentSizeChange aynı efekti tetikler.
+  const requiredContentWidth = paddingLeft + daysWidth + paddingRight;
+
   useEffect(() => {
     if (viewportWidth <= 0 || selectedIndex < 0) return;
-    const animated = didMountScroll.current;
-    scrollRef.current?.scrollTo({
-      x: centerOffset(
-        selectedIndex,
-        COLUMN_WIDTH,
-        viewportWidth,
-        data.length,
-      ),
-      y: 0,
-      animated,
+
+    // Simetrik dolgu formülü asimetrik dolguda da `index * COLUMN_WIDTH`
+    // verir; kırpma her iki uçta doğru kalır (0 … (n-1) * COLUMN_WIDTH).
+    const x = centerOffset(
+      selectedIndex,
+      COLUMN_WIDTH,
+      viewportWidth,
+      data.length,
+    );
+
+    if (didMountScroll.current) {
+      scrollRef.current?.scrollTo({ x, y: 0, animated: true });
+      return;
+    }
+
+    // İçerik henüz ölçülmediyse: onContentSizeChange bu efekti yeniden koşturur.
+    if (contentWidth + 1 < requiredContentWidth) return;
+
+    const frame = requestAnimationFrame(() => {
+      const node = scrollRef.current;
+      if (!node) return;
+      node.scrollTo({ x, y: 0, animated: false });
+      // Yalnız gerçek çağrıdan sonra başarılı sayılır.
+      didMountScroll.current = true;
     });
-    didMountScroll.current = true;
-  }, [selectedIndex, viewportWidth, data.length]);
+
+    return () => cancelAnimationFrame(frame);
+  }, [
+    selectedIndex,
+    viewportWidth,
+    data.length,
+    contentWidth,
+    requiredContentWidth,
+  ]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const { width } = event.nativeEvent.layout;
     if (width > 0) setViewportWidth(width);
+  };
+
+  const handleContentSizeChange = (width: number) => {
+    if (width > 0 && Math.abs(width - contentWidth) > 0.5) {
+      setContentWidth(width);
+    }
   };
 
   const handleOpen = (
@@ -257,10 +303,14 @@ export function StackedBarChart({
             ref={scrollRef}
             horizontal
             onLayout={handleLayout}
+            onContentSizeChange={handleContentSizeChange}
             showsHorizontalScrollIndicator={false}
             bounces={false}
             overScrollMode="never"
-            contentContainerStyle={{ paddingHorizontal: sidePadding }}
+            contentContainerStyle={{
+              paddingLeft,
+              paddingRight,
+            }}
           >
             <View style={{ width: daysWidth }}>
               <Svg width={daysWidth} height={CHART_HEIGHT}>
