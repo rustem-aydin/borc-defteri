@@ -7,7 +7,7 @@ import { useMadhab } from "@/hooks/useMadhab";
 import { VITR_ENABLED_KEY } from "../settings/VitrSection";
 import { PrayerCard } from "./PrayerCard";
 
-export function PrayerGrid() {
+export function PrayerGrid({ selectedDate }: { selectedDate: Date }) {
   const { madhab } = useMadhab();
   const [vitrEnabled, setVitrEnabled] = useState(true);
 
@@ -46,10 +46,10 @@ export function PrayerGrid() {
             color={meta.color}
             image={meta.image}
             onDecrement={() => {
-              void pushUpdate(prayer.vakit_id, -1);
+              void pushUpdate(prayer.vakit_id, -1, selectedDate);
             }}
             onIncrement={() => {
-              void pushUpdate(prayer.vakit_id, +1);
+              void pushUpdate(prayer.vakit_id, +1, selectedDate);
             }}
           />
         );

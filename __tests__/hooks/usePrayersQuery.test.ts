@@ -99,9 +99,13 @@ describe("usePushUpdate", () => {
     seedCache(queryClient);
 
     let releaseTransaction: () => void = () => {};
+    // Kuyruk bir mikro görev sonra işletir: transaction gerçekten başlamadan
+    // releaseTransaction() çağrılırsa promise sonsuza kadar askıda kalırdı.
+    const started = Promise.withResolvers<void>();
     mockDb.withTransactionAsync.mockImplementation(() => {
       const { promise, resolve } = Promise.withResolvers<void>();
       releaseTransaction = resolve;
+      started.resolve();
       return promise;
     });
 
@@ -116,9 +120,39 @@ describe("usePushUpdate", () => {
     expect(cached?.totalDebt).toBe(149);
 
     await act(async () => {
+      await started.promise;
       releaseTransaction();
       await pending;
     });
+  });
+
+  it("writes a backdated log at local noon of the given day", async () => {
+    const { queryClient, wrapper } = createWrapper();
+    seedCache(queryClient);
+
+    const { result } = await renderHook(() => usePushUpdate(), { wrapper });
+    await act(async () => {
+      await result.current("sabah", 1, new Date(2026, 11, 7, 23, 30));
+    });
+
+    // Yazım kuyruğa alınır; INSERT çağrısı bir sonraki mikro görevde gelir.
+    await waitFor(() =>
+      expect(
+        mockDb.runAsync.mock.calls.some((call) =>
+          String(call[0]).startsWith("INSERT INTO history_logs"),
+        ),
+      ).toBe(true),
+    );
+    const insertCall = mockDb.runAsync.mock.calls.find((call) =>
+      String(call[0]).startsWith("INSERT INTO history_logs"),
+    );
+    const written = insertCall?.[1]?.[0] as string;
+    const parsed = new Date(written);
+
+    expect(parsed.getHours()).toBe(12);
+    expect(parsed.getFullYear()).toBe(2026);
+    expect(parsed.getMonth()).toBe(11);
+    expect(parsed.getDate()).toBe(7);
   });
 
   it("does not write when the debt is already zero", async () => {

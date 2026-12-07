@@ -3,28 +3,32 @@ import { i18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/ThemeContext";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Animated,
   DeviceEventEmitter,
   Easing,
+  StyleProp,
   Text,
   TouchableOpacity,
   View,
+  ViewStyle,
 } from "react-native";
 
 interface WeekNavigatorProps {
-  dateRangeStr: string;
-  weeklyTotal: number | string;
-  isCurrentWeek: boolean;
-  todayDayIdx: number;
-  onPrevWeek: () => void;
-  onNextWeek: () => void;
+  selectedDate: Date;
+  /** Seçili günün kaza toplamı (grafikle aynı kaynaktan). */
+  dayTotal: number;
+  isToday: boolean;
+  onPrevDay: () => void;
+  onNextDay: () => void;
   loading?: boolean;
 }
 
-function SkeletonPulse({ style }: { style: any }) {
-  const opacity = useRef(new Animated.Value(0.3)).current;
+const DEFAULT_DAILY_TARGET = 5;
+
+function SkeletonPulse({ style }: { style: StyleProp<ViewStyle> }) {
+  const [opacity] = useState(() => new Animated.Value(0.3));
 
   useEffect(() => {
     const animation = Animated.loop(
@@ -50,24 +54,34 @@ function SkeletonPulse({ style }: { style: any }) {
   return <Animated.View style={[style, { opacity }]} />;
 }
 
+/** "7 Aralık 2026, Pazar" — ay/gün adları i18n'den, gün Pazartesi tabanlı. */
+function formatSelectedDay(date: Date): string {
+  const months = i18n.t("home.months") as string[];
+  const dayNames = i18n.t("home.dayNames") as string[];
+  const weekdayIdx = (date.getDay() + 6) % 7;
+
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}, ${dayNames[weekdayIdx]}`;
+}
+
 export function WeekNavigator({
-  dateRangeStr,
-  weeklyTotal,
-  onPrevWeek,
-  onNextWeek,
+  selectedDate,
+  dayTotal,
+  isToday,
+  onPrevDay,
+  onNextDay,
   loading = false,
 }: WeekNavigatorProps) {
   const styles = useStyles();
   const { colors: C } = useTheme();
-  const [weeklyTarget, setWeeklyTarget] = useState<number>(35);
+  const [dailyTarget, setDailyTarget] = useState<number>(DEFAULT_DAILY_TARGET);
 
   useEffect(() => {
     const fetchTarget = async () => {
       try {
-        const storedWeekly = await AsyncStorage.getItem("@target_weekly");
-        if (storedWeekly) {
-          setWeeklyTarget(Number(storedWeekly));
-        }
+        const storedDaily = await AsyncStorage.getItem("@target_daily");
+        setDailyTarget(
+          storedDaily ? Number(storedDaily) || DEFAULT_DAILY_TARGET : DEFAULT_DAILY_TARGET,
+        );
       } catch (error) {
         console.log("Hedef çekilemedi:", error);
       }
@@ -102,34 +116,53 @@ export function WeekNavigator({
     );
   }
 
-  const safeTotal = Number(weeklyTotal) || 0;
-  const isTargetReached = safeTotal >= weeklyTarget;
-  const progressPercent = Math.round(
-    Math.min((safeTotal / weeklyTarget) * 100, 100),
-  );
+  const safeTotal = Number(dayTotal) || 0;
+  const isTargetReached = safeTotal >= dailyTarget;
+  const progressPercent =
+    dailyTarget > 0
+      ? Math.round(Math.min((safeTotal / dailyTarget) * 100, 100))
+      : 0;
 
   return (
     <View style={styles.card}>
       <View style={styles.dateRow}>
-        <TouchableOpacity style={styles.iconBtnSmall} onPress={onPrevWeek}>
+        <TouchableOpacity
+          style={styles.iconBtnSmall}
+          onPress={onPrevDay}
+          accessibilityRole="button"
+          accessibilityLabel={i18n.t("home.dayNav.prev")}
+          hitSlop={8}
+        >
           <MaterialIcons name="chevron-left" size={28} color={C.primary} />
         </TouchableOpacity>
 
         <View style={{ alignItems: "center" }}>
-          <Text style={styles.dateText}>{dateRangeStr}</Text>
+          <Text style={styles.dateText}>{formatSelectedDay(selectedDate)}</Text>
           <Text style={styles.dateSubtitle}>
-            {i18n.t("home.weekNav")[0]}{" "}
+            {i18n.t("home.dayNav.label")}{" "}
             <Text
               style={isTargetReached ? styles.textSuccess : styles.textNormal}
             >
               {safeTotal}
             </Text>
-            / {weeklyTarget} {i18n.t("home.weekNav")[1]}
+            / {dailyTarget} {i18n.t("home.dayNav.total")}
           </Text>
         </View>
 
-        <TouchableOpacity style={styles.iconBtnSmall} onPress={onNextWeek}>
-          <MaterialIcons name="chevron-right" size={28} color={C.primary} />
+        <TouchableOpacity
+          style={styles.iconBtnSmall}
+          onPress={onNextDay}
+          disabled={isToday}
+          accessibilityRole="button"
+          accessibilityLabel={i18n.t("home.dayNav.next")}
+          accessibilityState={{ disabled: isToday }}
+          hitSlop={8}
+        >
+          <MaterialIcons
+            name="chevron-right"
+            size={28}
+            color={isToday ? C.outlineVariant : C.primary}
+          />
         </TouchableOpacity>
       </View>
 

@@ -14,7 +14,21 @@
       "November",
       "December"
     ],
-    "weekNav": ["This week", "prayers performed"],
+    "dayNav": {
+      "prev": "Previous day",
+      "next": "Next day",
+      "label": "Performed",
+      "total": "prayers"
+    },
+    "dayNames": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ],
     "barChart": {
       "error": "Could not fetch daily goal",
       "target": "Goal",
