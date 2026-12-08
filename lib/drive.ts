@@ -27,6 +27,15 @@ export class DriveError extends Error {
   }
 }
 
+const MAX_BODY_HINT_LENGTH = 200;
+
+/** Google hata gövdesini tek satırlık, kısa bir ipucuna indirger. */
+function toBodyHint(text: string): string {
+  const singleLine = text.replace(/\s+/g, " ").trim();
+  if (!singleLine) return "";
+  return ` — ${singleLine.slice(0, MAX_BODY_HINT_LENGTH)}`;
+}
+
 async function request(
   url: string,
   token: string,
@@ -41,8 +50,10 @@ async function request(
     throw new DriveAuthError();
   }
   if (!response.ok) {
+    // Gövde yalnız mesaja girer; loglanmaz, token'a dokunulmaz.
+    const text = await response.text().catch(() => "");
     throw new DriveError(
-      `Drive isteği başarısız oldu (HTTP ${response.status}).`,
+      `Drive isteği başarısız oldu (HTTP ${response.status})${toBodyHint(text)}`,
       response.status,
     );
   }
