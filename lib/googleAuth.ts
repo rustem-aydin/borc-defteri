@@ -125,11 +125,35 @@ async function readAccessToken(google: GoogleSigninModule): Promise<string> {
  * Drive erişimi için geçerli bir access token döner.
  * Önce önbellekteki token denenir; süresi dolmuşsa sessiz oturum yenilenir,
  * o da yoksa etkileşimli giriş açılır.
+ *
+ * `forceRefresh`: ilk kurulumda consent tamamlanmadan alınan token Drive'da
+ * 403 dönebiliyor. Bu mod önbelleği atlar, doğrudan sessiz yenileme ister;
+ * o da yoksa etkileşimli girişe düşer.
  */
-export async function getAccessToken(): Promise<string> {
+export async function getAccessToken(
+  options: { forceRefresh?: boolean } = {},
+): Promise<string> {
   configure();
   const google = loadGoogleSignin();
   if (!google) throw new GoogleSigninUnavailableError();
+
+  if (options.forceRefresh) {
+    try {
+      const silent = await google.GoogleSignin.signInSilently();
+      if (silent.type === "success") {
+        return await readAccessToken(google);
+      }
+    } catch {
+      // Sessiz yenileme başarısız; etkileşimli girişe düşülür.
+    }
+
+    const refreshed = await google.GoogleSignin.signIn();
+    if (refreshed.type !== "success") {
+      throw new GoogleSignInCancelledError();
+    }
+
+    return readAccessToken(google);
+  }
 
   if (google.GoogleSignin.hasPreviousSignIn()) {
     try {

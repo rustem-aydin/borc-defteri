@@ -1,7 +1,7 @@
 import { useToast } from "@/components/ui/toast";
 import { makeStyles } from "@/hooks/make-styles";
 import { buildBackup, parseBackup, restoreBackup } from "@/lib/backup";
-import { downloadBackup, uploadBackup } from "@/lib/drive";
+import { DriveError, downloadBackup, uploadBackup } from "@/lib/drive";
 import {
   GoogleNotConfiguredError,
   GoogleSignInCancelledError,
@@ -24,6 +24,33 @@ import { Alert, Pressable, Text, View } from "react-native";
 const LAST_BACKUP_KEY = "@last_backup_at";
 
 type BusyKind = "connect" | "backup" | "restore" | "signout" | null;
+
+export type DriveTokenProvider = (options?: {
+  forceRefresh?: boolean;
+}) => Promise<string>;
+
+/**
+ * Drive çağrısını çalıştırır; 403 alınırsa token'ı bir kez zorla yeniler ve
+ * isteği tekrar dener. İlk kurulumda consent tamamlanmadan alınan token
+ * Drive'da 403 dönebiliyor; ikinci 403 olduğu gibi çağırana gider.
+ */
+export async function withDriveAuthRetry<T>(
+  tokenProvider: DriveTokenProvider,
+  fn: (token: string) => Promise<T>,
+): Promise<T> {
+  const token = await tokenProvider();
+
+  try {
+    return await fn(token);
+  } catch (error) {
+    if (!(error instanceof DriveError) || error.status !== 403) {
+      throw error;
+    }
+
+    const refreshed = await tokenProvider({ forceRefresh: true });
+    return fn(refreshed);
+  }
+}
 
 function readSignedInAccount(
   available: boolean,
@@ -102,9 +129,10 @@ export function Backup() {
     if (busy) return;
     setBusy("backup");
     try {
-      const token = await getAccessToken();
       const payload = await buildBackup(db);
-      await uploadBackup(token, JSON.stringify(payload));
+      await withDriveAuthRetry(getAccessToken, (token) =>
+        uploadBackup(token, JSON.stringify(payload)),
+      );
       const stamp = new Date().toISOString();
       await AsyncStorage.setItem(LAST_BACKUP_KEY, stamp);
       setLastBackupAt(stamp);
@@ -126,8 +154,7 @@ export function Backup() {
   const runRestore = useCallback(async () => {
     setBusy("restore");
     try {
-      const token = await getAccessToken();
-      const json = await downloadBackup(token);
+      const json = await withDriveAuthRetry(getAccessToken, downloadBackup);
       const payload = parseBackup(json);
       const result = await restoreBackup(db, payload);
       await queryClient.invalidateQueries();
