@@ -1,5 +1,6 @@
 import { Header } from "@/components/Header";
 import { AppearanceSection } from "@/components/screens/settings/AppearanceSection";
+import { Backup } from "@/components/screens/settings/Backup";
 import { CalculationSection } from "@/components/screens/settings/CalculationSection";
 import { HeroSection } from "@/components/screens/settings/HeroSection";
 import { MadhabSection } from "@/components/screens/settings/MadhabSection";
@@ -32,6 +33,7 @@ export default function SettingsScreen() {
           <VitrSection />
           <MadhabSection />
           <TargetSection />
+          <Backup />
           {/* <LanguageSection /> */}
           <AppearanceSection />
           <SecuritySection />
