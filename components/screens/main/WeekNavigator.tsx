@@ -17,8 +17,6 @@ import {
 
 interface WeekNavigatorProps {
   selectedDate: Date;
-  /** Seçili günün kaza toplamı (grafikle aynı kaynaktan). */
-  dayTotal: number;
   /** Seçili günün Pazartesi–Pazar haftasındaki toplam (grafikle aynı kaynaktan). */
   weekTotal: number;
   isToday: boolean;
@@ -27,7 +25,6 @@ interface WeekNavigatorProps {
   loading?: boolean;
 }
 
-const DEFAULT_DAILY_TARGET = 5;
 const DEFAULT_WEEKLY_TARGET = 35;
 
 function SkeletonPulse({ style }: { style: StyleProp<ViewStyle> }) {
@@ -68,7 +65,6 @@ function formatSelectedDay(date: Date): string {
 
 export function WeekNavigator({
   selectedDate,
-  dayTotal,
   weekTotal,
   isToday,
   onPrevDay,
@@ -77,7 +73,6 @@ export function WeekNavigator({
 }: WeekNavigatorProps) {
   const styles = useStyles();
   const { colors: C } = useTheme();
-  const [dailyTarget, setDailyTarget] = useState<number>(DEFAULT_DAILY_TARGET);
   const [weeklyTarget, setWeeklyTarget] = useState<number>(DEFAULT_WEEKLY_TARGET);
 
   useEffect(() => {
@@ -87,13 +82,10 @@ export function WeekNavigator({
           "@target_daily",
           "@target_weekly",
         ]);
-        const daily = storedDaily
-          ? Number(storedDaily) || DEFAULT_DAILY_TARGET
-          : DEFAULT_DAILY_TARGET;
+        const daily = storedDaily ? Number(storedDaily) || 0 : 0;
         const weekly = storedWeekly
           ? Number(storedWeekly) || DEFAULT_WEEKLY_TARGET
           : DEFAULT_WEEKLY_TARGET;
-        setDailyTarget(daily);
         // Haftalık hedef hiçbir zaman günlük hedefin 7 katının altına inmez.
         setWeeklyTarget(Math.max(weekly, daily * 7));
       } catch (error) {
@@ -117,14 +109,10 @@ export function WeekNavigator({
       <View style={styles.card}>
         <View style={styles.dateRow}>
           <SkeletonPulse style={styles.skeletonIcon} />
-          <View style={{ alignItems: "center", gap: 8 }}>
+          <View style={{ alignItems: "center" }}>
             <SkeletonPulse style={styles.skeletonDate} />
-            <SkeletonPulse style={styles.skeletonSubtitle} />
           </View>
           <SkeletonPulse style={styles.skeletonIcon} />
-        </View>
-        <View style={styles.progressContainer}>
-          <SkeletonPulse style={styles.skeletonProgress} />
         </View>
         <View style={styles.weeklyBlock}>
           <View style={styles.weeklyRow}>
@@ -138,13 +126,6 @@ export function WeekNavigator({
       </View>
     );
   }
-
-  const safeTotal = Number(dayTotal) || 0;
-  const isTargetReached = safeTotal >= dailyTarget;
-  const progressPercent =
-    dailyTarget > 0
-      ? Math.round(Math.min((safeTotal / dailyTarget) * 100, 100))
-      : 0;
 
   const safeWeekTotal = Number(weekTotal) || 0;
   const isWeekTargetReached = safeWeekTotal >= weeklyTarget;
@@ -170,15 +151,6 @@ export function WeekNavigator({
 
         <View style={{ alignItems: "center" }}>
           <Text style={styles.dateText}>{formatSelectedDay(selectedDate)}</Text>
-          <Text style={styles.dateSubtitle}>
-            {i18n.t("home.dayNav.label")}{" "}
-            <Text
-              style={isTargetReached ? styles.textSuccess : styles.textNormal}
-            >
-              {safeTotal}
-            </Text>
-            / {dailyTarget} {i18n.t("home.dayNav.total")}
-          </Text>
         </View>
 
         <TouchableOpacity
@@ -196,20 +168,6 @@ export function WeekNavigator({
             color={isToday ? C.outlineVariant : C.primary}
           />
         </TouchableOpacity>
-      </View>
-
-      <View style={styles.progressContainer}>
-        <View style={styles.progressBg}>
-          <View
-            style={[
-              styles.progressFill,
-              {
-                width: `${progressPercent}%`,
-                backgroundColor: isTargetReached ? C.tertiary : C.primary,
-              },
-            ]}
-          />
-        </View>
       </View>
 
       <View
@@ -273,13 +231,6 @@ const useStyles = makeStyles((C) => ({
     fontWeight: "600",
     color: C.onSurfaceVariant,
   },
-  dateSubtitle: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: C.secondary,
-    marginTop: 2,
-    letterSpacing: 0.5,
-  },
   textNormal: {
     color: C.secondary,
   },
@@ -290,22 +241,8 @@ const useStyles = makeStyles((C) => ({
   iconBtnSmall: {
     padding: 4,
   },
-  progressContainer: {
-    marginTop: 12,
-    paddingHorizontal: 8,
-  },
-  progressBg: {
-    height: 6,
-    backgroundColor: C.surfaceContainer,
-    borderRadius: 10,
-    width: "100%",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 10,
-  },
   weeklyBlock: {
-    marginTop: 10,
+    marginTop: 8,
     paddingHorizontal: 8,
   },
   weeklyRow: {
@@ -314,17 +251,17 @@ const useStyles = makeStyles((C) => ({
     alignItems: "center",
   },
   weeklyLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: C.secondary,
   },
   weeklyValue: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: C.secondary,
   },
   weeklyProgressBg: {
-    height: 4,
+    height: 5,
     backgroundColor: C.surfaceContainer,
     borderRadius: 6,
     width: "100%",
@@ -337,13 +274,13 @@ const useStyles = makeStyles((C) => ({
   },
   skeletonWeeklyLabel: {
     width: 88,
-    height: 11,
+    height: 12,
     borderRadius: 4,
     backgroundColor: C.surfaceContainerHigh,
   },
   skeletonWeeklyBar: {
     width: "100%",
-    height: 4,
+    height: 5,
     borderRadius: 6,
     backgroundColor: C.surfaceContainerHigh,
   },
@@ -358,18 +295,6 @@ const useStyles = makeStyles((C) => ({
     width: 140,
     height: 22,
     borderRadius: 6,
-    backgroundColor: C.surfaceContainerHigh,
-  },
-  skeletonSubtitle: {
-    width: 100,
-    height: 14,
-    borderRadius: 4,
-    backgroundColor: C.surfaceContainerHigh,
-  },
-  skeletonProgress: {
-    height: 6,
-    borderRadius: 10,
-    width: "100%",
     backgroundColor: C.surfaceContainerHigh,
   },
 }));

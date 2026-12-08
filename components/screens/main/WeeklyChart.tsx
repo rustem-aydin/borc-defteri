@@ -20,11 +20,6 @@ export function WeeklyChart({
   const selectedKey = dayKey(selectedDate);
   const todayKey = dayKey(new Date());
 
-  // Kart ve çubuk aynı sorgudan beslenir: tek doğruluk kaynağı.
-  const dayTotal = Number(
-    data?.chartData.find((item) => item.key === selectedKey)?.val ?? 0,
-  );
-
   // Seçili günün Pazartesi–Pazar haftası: gelecek günler veride zaten 0.
   const weekKeySet = new Set(weekKeys(selectedDate));
   const weekTotal = data
@@ -39,7 +34,6 @@ export function WeeklyChart({
     <>
       <WeekNavigator
         selectedDate={selectedDate}
-        dayTotal={dayTotal}
         weekTotal={weekTotal}
         isToday={selectedKey === todayKey}
         onPrevDay={onPrevDay}
