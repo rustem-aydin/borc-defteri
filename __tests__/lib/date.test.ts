@@ -7,6 +7,7 @@ import {
   eachDay,
   fromDayKey,
   toLogTimestamp,
+  weekKeys,
 } from "@/lib/date";
 
 describe("dayStart", () => {
@@ -115,5 +116,42 @@ describe("centerOffset", () => {
 
   it("returns zero when the only day fills the viewport", () => {
     expect(centerOffset(0, columnWidth, 360, 1)).toBe(0);
+  });
+});
+
+describe("weekKeys", () => {
+  it("returns the Monday–Sunday week for a Sunday in local time", () => {
+    const keys = weekKeys(new Date(2026, 11, 6, 23, 45));
+
+    expect(keys).toEqual([
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+    ]);
+  });
+
+  it("keeps Monday itself as the first day of its week", () => {
+    const keys = weekKeys(new Date(2026, 10, 30, 0, 5));
+
+    expect(keys[0]).toBe("2026-11-30");
+    expect(keys[6]).toBe("2026-12-06");
+  });
+
+  it("crosses a year boundary when the week spans two years", () => {
+    const keys = weekKeys(new Date(2027, 0, 1));
+
+    expect(keys).toEqual([
+      "2026-12-28",
+      "2026-12-29",
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-03",
+    ]);
   });
 });

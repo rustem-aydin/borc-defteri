@@ -41,6 +41,17 @@ export function fromDayKey(key: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/**
+ * Verilen günün içinde bulunduğu Pazartesi–Pazar haftasının yerel gün
+ * anahtarları (7 adet, Pazartesi ilk). Hafta, seçili günün YEREL takvim
+ * gününe göre belirlenir; gelecek günler de listede yer alır.
+ */
+export function weekKeys(date: Date): string[] {
+  const weekdayIdx = (date.getDay() + 6) % 7;
+  const monday = addDays(date, -weekdayIdx);
+  return Array.from({ length: 7 }, (_, i) => dayKey(addDays(monday, i)));
+}
+
 export interface DayWindow {
   /** Yerel gece yarısı (dahil). */
   start: Date;

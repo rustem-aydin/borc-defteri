@@ -19,6 +19,8 @@ interface WeekNavigatorProps {
   selectedDate: Date;
   /** Seçili günün kaza toplamı (grafikle aynı kaynaktan). */
   dayTotal: number;
+  /** Seçili günün Pazartesi–Pazar haftasındaki toplam (grafikle aynı kaynaktan). */
+  weekTotal: number;
   isToday: boolean;
   onPrevDay: () => void;
   onNextDay: () => void;
@@ -26,6 +28,7 @@ interface WeekNavigatorProps {
 }
 
 const DEFAULT_DAILY_TARGET = 5;
+const DEFAULT_WEEKLY_TARGET = 35;
 
 function SkeletonPulse({ style }: { style: StyleProp<ViewStyle> }) {
   const [opacity] = useState(() => new Animated.Value(0.3));
@@ -66,6 +69,7 @@ function formatSelectedDay(date: Date): string {
 export function WeekNavigator({
   selectedDate,
   dayTotal,
+  weekTotal,
   isToday,
   onPrevDay,
   onNextDay,
@@ -74,14 +78,24 @@ export function WeekNavigator({
   const styles = useStyles();
   const { colors: C } = useTheme();
   const [dailyTarget, setDailyTarget] = useState<number>(DEFAULT_DAILY_TARGET);
+  const [weeklyTarget, setWeeklyTarget] = useState<number>(DEFAULT_WEEKLY_TARGET);
 
   useEffect(() => {
     const fetchTarget = async () => {
       try {
-        const storedDaily = await AsyncStorage.getItem("@target_daily");
-        setDailyTarget(
-          storedDaily ? Number(storedDaily) || DEFAULT_DAILY_TARGET : DEFAULT_DAILY_TARGET,
-        );
+        const [[, storedDaily], [, storedWeekly]] = await AsyncStorage.multiGet([
+          "@target_daily",
+          "@target_weekly",
+        ]);
+        const daily = storedDaily
+          ? Number(storedDaily) || DEFAULT_DAILY_TARGET
+          : DEFAULT_DAILY_TARGET;
+        const weekly = storedWeekly
+          ? Number(storedWeekly) || DEFAULT_WEEKLY_TARGET
+          : DEFAULT_WEEKLY_TARGET;
+        setDailyTarget(daily);
+        // Haftalık hedef hiçbir zaman günlük hedefin 7 katının altına inmez.
+        setWeeklyTarget(Math.max(weekly, daily * 7));
       } catch (error) {
         console.log("Hedef çekilemedi:", error);
       }
@@ -112,6 +126,15 @@ export function WeekNavigator({
         <View style={styles.progressContainer}>
           <SkeletonPulse style={styles.skeletonProgress} />
         </View>
+        <View style={styles.weeklyBlock}>
+          <View style={styles.weeklyRow}>
+            <SkeletonPulse style={styles.skeletonWeeklyLabel} />
+            <SkeletonPulse style={styles.skeletonWeeklyLabel} />
+          </View>
+          <View style={{ marginTop: 5 }}>
+            <SkeletonPulse style={styles.skeletonWeeklyBar} />
+          </View>
+        </View>
       </View>
     );
   }
@@ -122,6 +145,15 @@ export function WeekNavigator({
     dailyTarget > 0
       ? Math.round(Math.min((safeTotal / dailyTarget) * 100, 100))
       : 0;
+
+  const safeWeekTotal = Number(weekTotal) || 0;
+  const isWeekTargetReached = safeWeekTotal >= weeklyTarget;
+  const weekProgressPercent =
+    weeklyTarget > 0
+      ? Math.min((safeWeekTotal / weeklyTarget) * 100, 100)
+      : 0;
+  const weeklyLabel = i18n.t("goals.weeklyGoal");
+  const prayerUnit = i18n.t("home.dayNav.total");
 
   return (
     <View style={styles.card}>
@@ -174,6 +206,40 @@ export function WeekNavigator({
               {
                 width: `${progressPercent}%`,
                 backgroundColor: isTargetReached ? C.tertiary : C.primary,
+              },
+            ]}
+          />
+        </View>
+      </View>
+
+      <View
+        style={styles.weeklyBlock}
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={`${weeklyLabel} ${safeWeekTotal}/${weeklyTarget} ${prayerUnit}`}
+      >
+        <View style={styles.weeklyRow}>
+          <Text style={styles.weeklyLabel}>{weeklyLabel}</Text>
+          <Text style={styles.weeklyValue}>
+            <Text
+              style={
+                isWeekTargetReached ? styles.textSuccess : styles.textNormal
+              }
+            >
+              {safeWeekTotal}
+            </Text>
+            / {weeklyTarget} {prayerUnit}
+          </Text>
+        </View>
+        <View style={styles.weeklyProgressBg}>
+          <View
+            style={[
+              styles.weeklyProgressFill,
+              {
+                width: `${weekProgressPercent}%`,
+                backgroundColor: isWeekTargetReached
+                  ? C.tertiary
+                  : C.secondary,
               },
             ]}
           />
@@ -237,6 +303,49 @@ const useStyles = makeStyles((C) => ({
   progressFill: {
     height: "100%",
     borderRadius: 10,
+  },
+  weeklyBlock: {
+    marginTop: 10,
+    paddingHorizontal: 8,
+  },
+  weeklyRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  weeklyLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: C.secondary,
+  },
+  weeklyValue: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: C.secondary,
+  },
+  weeklyProgressBg: {
+    height: 4,
+    backgroundColor: C.surfaceContainer,
+    borderRadius: 6,
+    width: "100%",
+    marginTop: 5,
+    overflow: "hidden",
+  },
+  weeklyProgressFill: {
+    height: "100%",
+    borderRadius: 6,
+  },
+  skeletonWeeklyLabel: {
+    width: 88,
+    height: 11,
+    borderRadius: 4,
+    backgroundColor: C.surfaceContainerHigh,
+  },
+  skeletonWeeklyBar: {
+    width: "100%",
+    height: 4,
+    borderRadius: 6,
+    backgroundColor: C.surfaceContainerHigh,
   },
   // Skeleton styles
   skeletonIcon: {

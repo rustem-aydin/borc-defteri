@@ -1,4 +1,4 @@
-import { buildDayWindow, dayKey, eachDay } from "@/lib/date";
+import { buildDayWindow, dayKey, eachDay, fromDayKey, weekKeys } from "@/lib/date";
 import { i18n } from "@/lib/i18n";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSQLiteContext } from "expo-sqlite";
@@ -49,7 +49,12 @@ function emptyDayStats(): { total: number; vakit: Record<Vakit, number> } {
 export function useWeeklyHistoryQuery(selectedDate: Date) {
   const db = useSQLiteContext();
   const { start, end } = buildDayWindow(selectedDate);
-  const startKey = dayKey(start);
+  // Seçili haftanın tamamı pencerede olsun: eski bir gün seçildiğinde pencere
+  // o günde başlar ve haftanın ilk günleri eksik kalırdı.
+  const weekStartKey = weekKeys(selectedDate)[0];
+  const queryStart =
+    weekStartKey < dayKey(start) ? fromDayKey(weekStartKey) : start;
+  const startKey = dayKey(queryStart);
   const endKey = dayKey(end);
 
   return useQuery({
@@ -62,10 +67,10 @@ export function useWeeklyHistoryQuery(selectedDate: Date) {
         vakit_id: string;
       }>(
         "SELECT tarih, islem, vakit_id FROM history_logs WHERE tarih >= ? AND tarih <= ? AND islem < 0 ORDER BY tarih ASC;",
-        [start.toISOString(), end.toISOString()],
+        [queryStart.toISOString(), end.toISOString()],
       );
 
-      const days = eachDay(start, end);
+      const days = eachDay(queryStart, end);
       const statsByKey = new Map(
         days.map((day) => [dayKey(day), emptyDayStats()]),
       );

@@ -1,5 +1,5 @@
 import { useWeeklyHistoryQuery } from "@/hooks/useWeeklyHistoryQuery";
-import { dayKey, fromDayKey } from "@/lib/date";
+import { dayKey, fromDayKey, weekKeys } from "@/lib/date";
 import { StackedBarChart } from "./StackedBarChart";
 import { WeekNavigator } from "./WeekNavigator";
 
@@ -25,11 +25,22 @@ export function WeeklyChart({
     data?.chartData.find((item) => item.key === selectedKey)?.val ?? 0,
   );
 
+  // Seçili günün Pazartesi–Pazar haftası: gelecek günler veride zaten 0.
+  const weekKeySet = new Set(weekKeys(selectedDate));
+  const weekTotal = data
+    ? data.chartData.reduce(
+        (sum, item) =>
+          weekKeySet.has(item.key) ? sum + (Number(item.val) || 0) : sum,
+        0,
+      )
+    : 0;
+
   return (
     <>
       <WeekNavigator
         selectedDate={selectedDate}
         dayTotal={dayTotal}
+        weekTotal={weekTotal}
         isToday={selectedKey === todayKey}
         onPrevDay={onPrevDay}
         onNextDay={onNextDay}
