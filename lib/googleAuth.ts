@@ -1,4 +1,6 @@
 import type * as GoogleSigninNS from "@react-native-google-signin/google-signin";
+import Constants from "expo-constants";
+import { TurboModuleRegistry } from "react-native";
 
 // Tip-only: derlemede silinir, Expo Go'da native modülü yüklemez.
 type GoogleSigninModule = typeof GoogleSigninNS;
@@ -28,11 +30,37 @@ export class GoogleSignInCancelledError extends Error {
   }
 }
 
-// Native modül Expo Go'da yoktur: yalnızca çağrı anında, try/catch içinde yüklenir.
+// Native modül Expo Go'da yoktur. `getEnforcing` fırlatsa bile LogBox bunu
+// "uncaught" sayıyor; bu yüzden Expo Go'da require HİÇ çağrılmaz.
 let cachedModule: GoogleSigninModule | null | undefined;
+
+/**
+ * Yalnız Expo Go'da true. `executionEnvironment === "storeClient"` kullanılmaz:
+ * expo-dev-client ile alınan development build de storeClient raporlar ve
+ * orada Google girişi çalışmak zorunda.
+ */
+function isExpoGo(): boolean {
+  // appOwnership yalnız Expo Go'da "expo" (enum değeri string'e daraltılır).
+  const ownership: string | null = Constants.appOwnership;
+  return ownership === "expo";
+}
+
+/** Native binary'de RNGoogleSignin var mı (fırlatmayan sorgu). */
+function hasNativeGoogleSignin(): boolean {
+  try {
+    return TurboModuleRegistry.get("RNGoogleSignin") != null;
+  } catch {
+    return false;
+  }
+}
 
 function loadGoogleSignin(): GoogleSigninModule | null {
   if (cachedModule !== undefined) return cachedModule;
+
+  if (isExpoGo() || !hasNativeGoogleSignin()) {
+    cachedModule = null;
+    return cachedModule;
+  }
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
