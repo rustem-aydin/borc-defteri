@@ -324,11 +324,6 @@
     "editHighlight": "Düzenleme Alanı",
     "subtitle": "Huzur yolculuğunuzu kişiselleştirin. Güvenlik, bildirim ve görünüm ayarlarınızı yönetin."
   },
-  "vitr": {
-    "title": "Vitr Ayarları",
-    "countVitr": "Vitr Say",
-    "countVitrSubtitle": "Vitr namazını kaza listesinde göster"
-  },
   "notifications": {
     "title": "Bildirimler",
     "notifTitle": "Kaza Namazı Hatırlatıcısı 🕌",

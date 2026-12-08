@@ -1,34 +1,17 @@
 import { getPrayerMetadata, PrayerKey } from "@/lib/prayers";
 import { usePrayersQuery, usePushUpdate } from "@/hooks/usePrayersQuery";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useState } from "react";
-import { DeviceEventEmitter, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useMadhab } from "@/hooks/useMadhab";
-import { VITR_ENABLED_KEY } from "../settings/VitrSection";
 import { PrayerCard } from "./PrayerCard";
 
 export function PrayerGrid() {
   const { madhab } = useMadhab();
-  const [vitrEnabled, setVitrEnabled] = useState(true);
-
-  useEffect(() => {
-    async function load() {
-      const stored = await AsyncStorage.getItem(VITR_ENABLED_KEY);
-      setVitrEnabled(stored === null ? true : stored === "true");
-    }
-
-    load();
-
-    const subscription = DeviceEventEmitter.addListener("VitrUpdated", load);
-    return () => subscription.remove();
-  }, []);
-
   const { data } = usePrayersQuery();
   const pushUpdate = usePushUpdate();
   const prayers = data?.prayers ?? [];
 
-  // Vitir yalnızca Hanefi'de borçtur; ayar kapalıysa da gizlenir.
-  const showVitir = vitrEnabled && madhab === "hanefi";
+  // Vitir yalnızca Hanefi'de borçtur; mezhep seçimi belirler.
+  const showVitir = madhab === "hanefi";
   const visiblePrayers = showVitir
     ? prayers
     : prayers.filter((prayer) => prayer.vakit_id !== "vitir");
