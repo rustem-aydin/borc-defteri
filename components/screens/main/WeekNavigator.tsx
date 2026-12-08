@@ -174,7 +174,7 @@ export function WeekNavigator({
         style={styles.weeklyBlock}
         accessible
         accessibilityRole="text"
-        accessibilityLabel={`${weeklyLabel} ${safeWeekTotal}/${weeklyTarget} ${prayerUnit}`}
+        accessibilityLabel={`${weeklyLabel} ${safeWeekTotal} / ${weeklyTarget} ${prayerUnit}`}
       >
         <View style={styles.weeklyRow}>
           <Text style={styles.weeklyLabel}>{weeklyLabel}</Text>
@@ -186,7 +186,7 @@ export function WeekNavigator({
             >
               {safeWeekTotal}
             </Text>
-            / {weeklyTarget} {prayerUnit}
+            {` / ${weeklyTarget} ${prayerUnit}`}
           </Text>
         </View>
         <View style={styles.weeklyProgressBg}>
