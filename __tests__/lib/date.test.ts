@@ -7,7 +7,9 @@ import {
   eachDay,
   fromDayKey,
   toLogTimestamp,
+  weekCenterKeyOf,
   weekKeys,
+  weekStartKeyOf,
 } from "@/lib/date";
 
 describe("dayStart", () => {
@@ -153,5 +155,42 @@ describe("weekKeys", () => {
       "2027-01-02",
       "2027-01-03",
     ]);
+  });
+});
+
+describe("weekStartKeyOf", () => {
+  it("returns the same Monday for every weekday of the week", () => {
+    const expected = "2026-12-07";
+
+    ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-13"].forEach(
+      (key) => {
+        expect(weekStartKeyOf(key)).toBe(expected);
+      },
+    );
+  });
+
+  it("treats Sunday as the last day of the previous Monday's week", () => {
+    expect(weekStartKeyOf("2026-12-13")).toBe("2026-12-07");
+    expect(weekStartKeyOf("2026-12-06")).toBe("2026-11-30");
+  });
+
+  it("keeps Monday itself as the week start (previous Sunday is another week)", () => {
+    expect(weekStartKeyOf("2026-12-07")).toBe("2026-12-07");
+    expect(weekStartKeyOf("2026-12-06")).not.toBe(
+      weekStartKeyOf("2026-12-07"),
+    );
+  });
+});
+
+describe("weekCenterKeyOf", () => {
+  it("returns the Thursday of the week for any day in it", () => {
+    expect(weekCenterKeyOf("2026-12-07")).toBe("2026-12-10");
+    expect(weekCenterKeyOf("2026-12-09")).toBe("2026-12-10");
+    expect(weekCenterKeyOf("2026-12-13")).toBe("2026-12-10");
+  });
+
+  it("moves to the next Thursday across a week boundary", () => {
+    expect(weekCenterKeyOf("2026-12-06")).toBe("2026-12-03");
+    expect(weekCenterKeyOf("2026-12-07")).toBe("2026-12-10");
   });
 });

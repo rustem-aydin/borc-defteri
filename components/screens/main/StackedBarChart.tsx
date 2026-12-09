@@ -118,18 +118,26 @@ interface StackedBarChartProps {
   data: ChartDatum[];
   /** Seçili yerel gün anahtarı (YYYY-MM-DD). */
   selectedKey: string;
+  /** Seçili günün haftasının Pazartesi anahtarı: kayma yalnız bu değişince olur. */
+  weekStartKey: string;
+  /** Seçili günün haftasının Perşembe anahtarı: hafta ortası. */
+  weekCenterKey: string;
   onSelectDay: (key: string) => void;
 }
 
 export function StackedBarChart({
   data,
   selectedKey,
+  weekStartKey,
+  weekCenterKey,
   onSelectDay,
 }: StackedBarChartProps) {
   const styles = useStyles();
   const { colors: C } = useTheme();
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const didMountScroll = useRef(false);
+  // Son kaydırılan hafta: aynı hafta içindeki seçim değişimi scroll tetiklemez.
+  const scrolledWeekRef = useRef<string | null>(null);
 
   const [viewportWidth, setViewportWidth] = useState(0);
   // ScrollView içeriğinin gerçekten ölçüldüğü an: mount merkezlemesi buna bağlı.
@@ -183,7 +191,12 @@ export function StackedBarChart({
   const bottomY = PADDING_TOP + chartHeight;
   const selectedIndex = data.findIndex((item) => item.key === selectedKey);
 
-  // Seçim değişince (ve ilk yerleşimde) seçili günü tam ortaya kaydır.
+  // Grafik yalnızca hafta değişince kayar.
+  //
+  // İlk yerleşimde seçili gün bir kez ortalanır; sonra hafta anahtarı işaretlenir.
+  // Sonraki seçimlerde aynı hafta içindeysek scroll konumu korunur (veri
+  // penceresi uzayıp indeksler kaysa bile). Hafta sınırı geçilince o haftanın
+  // ortası (Perşembe; veride yoksa seçili gün / mevcut son gün) ortalanır.
   //
   // İlk merkezleme, ScrollView içeriği ölçülMEDEN çağrılırsa yutulur. Bu
   // yüzden mount bayrağı yalnız gerçek scrollTo çağrısından sonra işaretlenir;
@@ -191,38 +204,64 @@ export function StackedBarChart({
   const requiredContentWidth = paddingLeft + daysWidth + paddingRight;
 
   useEffect(() => {
-    if (viewportWidth <= 0 || selectedIndex < 0) return;
+    if (viewportWidth <= 0 || data.length === 0) return;
 
     // Simetrik dolgu formülü asimetrik dolguda da `index * COLUMN_WIDTH`
     // verir; kırpma her iki uçta doğru kalır (0 … (n-1) * COLUMN_WIDTH).
+
+    // İlk mount: seçili günü bir kez ortala, sonra haftayı işaretle.
+    if (!didMountScroll.current) {
+      if (selectedIndex < 0) return;
+      // İçerik henüz ölçülmediyse: onContentSizeChange bu efekti yeniden koşturur.
+      if (contentWidth + 1 < requiredContentWidth) return;
+
+      const x = centerOffset(
+        selectedIndex,
+        COLUMN_WIDTH,
+        viewportWidth,
+        data.length,
+      );
+      const frame = requestAnimationFrame(() => {
+        const node = scrollRef.current;
+        if (!node) return;
+        node.scrollTo({ x, y: 0, animated: false });
+        // Yalnız gerçek çağrıdan sonra başarılı sayılır.
+        didMountScroll.current = true;
+        scrolledWeekRef.current = weekStartKey;
+      });
+
+      return () => cancelAnimationFrame(frame);
+    }
+
+    // Aynı hafta: seçim, veri uzunluğu veya viewport değişse de scroll yok.
+    if (scrolledWeekRef.current === weekStartKey) return;
+
+    // Hafta ortası (Perşembe) veride yoksa seçili güne, o da yoksa son güne düş.
+    // Yeni haftanın verisi henüz gelmediyse hiçbir şey yapma; data değişince
+    // bu efekt yeniden çalışır ve hafta o zaman işaretlenir.
+    const centerIndex = data.findIndex((item) => item.key === weekCenterKey);
+    const targetIndex =
+      centerIndex >= 0
+        ? centerIndex
+        : selectedIndex >= 0
+          ? selectedIndex
+          : data.length - 1;
+    if (targetIndex < 0) return;
+
+    scrolledWeekRef.current = weekStartKey;
     const x = centerOffset(
-      selectedIndex,
+      targetIndex,
       COLUMN_WIDTH,
       viewportWidth,
       data.length,
     );
-
-    if (didMountScroll.current) {
-      scrollRef.current?.scrollTo({ x, y: 0, animated: true });
-      return;
-    }
-
-    // İçerik henüz ölçülmediyse: onContentSizeChange bu efekti yeniden koşturur.
-    if (contentWidth + 1 < requiredContentWidth) return;
-
-    const frame = requestAnimationFrame(() => {
-      const node = scrollRef.current;
-      if (!node) return;
-      node.scrollTo({ x, y: 0, animated: false });
-      // Yalnız gerçek çağrıdan sonra başarılı sayılır.
-      didMountScroll.current = true;
-    });
-
-    return () => cancelAnimationFrame(frame);
+    scrollRef.current?.scrollTo({ x, y: 0, animated: true });
   }, [
+    data,
     selectedIndex,
+    weekStartKey,
+    weekCenterKey,
     viewportWidth,
-    data.length,
     contentWidth,
     requiredContentWidth,
   ]);

@@ -1,5 +1,11 @@
 import { useWeeklyHistoryQuery } from "@/hooks/useWeeklyHistoryQuery";
-import { dayKey, fromDayKey, weekKeys } from "@/lib/date";
+import {
+  dayKey,
+  fromDayKey,
+  weekCenterKeyOf,
+  weekKeys,
+  weekStartKeyOf,
+} from "@/lib/date";
 import { StackedBarChart } from "./StackedBarChart";
 import { WeekNavigator } from "./WeekNavigator";
 
@@ -19,6 +25,9 @@ export function WeeklyChart({
   const { data } = useWeeklyHistoryQuery(selectedDate);
   const selectedKey = dayKey(selectedDate);
   const todayKey = dayKey(new Date());
+  // Grafik yalnızca bu iki anahtar değiştiğinde (hafta sınırı) kayar.
+  const weekStartKey = weekStartKeyOf(selectedKey);
+  const weekCenterKey = weekCenterKeyOf(selectedKey);
 
   // Seçili günün Pazartesi–Pazar haftası: gelecek günler veride zaten 0.
   const weekKeySet = new Set(weekKeys(selectedDate));
@@ -42,6 +51,8 @@ export function WeeklyChart({
       <StackedBarChart
         data={data?.chartData ?? []}
         selectedKey={selectedKey}
+        weekStartKey={weekStartKey}
+        weekCenterKey={weekCenterKey}
         onSelectDay={(key) => onSelectDay(fromDayKey(key))}
       />
     </>

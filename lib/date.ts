@@ -52,6 +52,16 @@ export function weekKeys(date: Date): string[] {
   return Array.from({ length: 7 }, (_, i) => dayKey(addDays(monday, i)));
 }
 
+/** Verilen gün anahtarının ait olduğu haftanın Pazartesi anahtarı. */
+export function weekStartKeyOf(key: string): string {
+  return weekKeys(fromDayKey(key))[0];
+}
+
+/** Verilen gün anahtarının ait olduğu haftanın Perşembe (orta gün) anahtarı. */
+export function weekCenterKeyOf(key: string): string {
+  return weekKeys(fromDayKey(key))[3];
+}
+
 export interface DayWindow {
   /** Yerel gece yarısı (dahil). */
   start: Date;
