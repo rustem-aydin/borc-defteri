@@ -1,3 +1,4 @@
+import { toLogTimestamp } from "@/lib/date";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback } from "react";
@@ -42,7 +43,11 @@ export function usePushUpdate() {
   const queryClient = useQueryClient();
 
   return useCallback(
-    async (vakit_id: string, change: number) => {
+    /**
+     * `tarih` verilirse kayıt o YEREL günün 12:00'ine yazılır (saat dilimi ne
+     * olursa olsun aynı takvim gününe düşer). Verilmezse bugünün anı yazılır.
+     */
+    async (vakit_id: string, change: number, tarih?: Date) => {
       // İyimser güncelleme: sayaç, DB turunu beklemeden anında değişir.
       const previous = queryClient.getQueryData<PrayersData>(PRAYERS_KEY);
       const current =
@@ -66,13 +71,13 @@ export function usePushUpdate() {
         });
       }
 
-      const tarih = new Date().toISOString();
+      const logTarih = tarih ? toLogTimestamp(tarih) : new Date().toISOString();
 
       const runWrite = async () => {
         await db.withTransactionAsync(async () => {
           await db.runAsync(
             "INSERT INTO history_logs (tarih, islem, vakit_id) VALUES (?, ?, ?)",
-            [tarih, change, vakit_id],
+            [logTarih, change, vakit_id],
           );
           // Artırma/azaltma SQL'de yapılır: hızlı çift dokunuşta kayıp güncelleme olmaz.
           await db.runAsync(

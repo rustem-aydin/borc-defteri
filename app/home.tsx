@@ -6,8 +6,8 @@ import { HomeSkeleton } from "@/components/screens/main/HomeSkeleton";
 import { makeStyles } from "@/hooks/make-styles";
 import { useMadhab } from "@/hooks/useMadhab";
 import { usePrayersQuery } from "@/hooks/usePrayersQuery";
+import { addDays, dayStart } from "@/lib/date";
 import { useTheme } from "@/lib/ThemeContext";
-import { formatDateRange, getEndOfWeek, getStartOfWeek } from "@/lib/utils";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useMemo, useState } from "react";
@@ -31,42 +31,24 @@ export default function HomeScreen() {
     );
   }, [data, madhab]);
 
-  const [viewDate, setViewDate] = useState(new Date());
+  // Seçili gün yerel gece yarısıdır; varsayılan bugün.
+  const [selectedDate, setSelectedDate] = useState(() => dayStart(new Date()));
 
-  const weekData = useMemo(() => {
-    const startOfWeek = getStartOfWeek(viewDate);
-    startOfWeek.setHours(0, 0, 0, 0);
+  const handlePrevDay = useCallback(() => {
+    setSelectedDate((date) => addDays(date, -1));
+  }, []);
 
-    const endOfWeek = getEndOfWeek(startOfWeek);
-    endOfWeek.setHours(23, 59, 59, 999);
-
-    const now = new Date();
-    const isCurrentWeek = now >= startOfWeek && now <= endOfWeek;
-    const todayDayIdx = now.getDay() - 1 === -1 ? 6 : now.getDay() - 1;
-
-    return {
-      startOfWeek,
-      endOfWeek,
-      isCurrentWeek,
-      todayDayIdx,
-      dateRangeStr: formatDateRange(startOfWeek, endOfWeek),
-    };
-  }, [viewDate]);
-
-  const handlePrevWeek = useCallback(() => {
-    setViewDate((d) => {
-      const next = new Date(d);
-      next.setDate(next.getDate() - 7);
-      return next;
+  const handleNextDay = useCallback(() => {
+    setSelectedDate((date) => {
+      const today = dayStart(new Date());
+      const next = addDays(date, 1);
+      // Gelecek gün seçilemez: bugünden ileri gitmek no-op.
+      return next > today ? date : next;
     });
   }, []);
 
-  const handleNextWeek = useCallback(() => {
-    setViewDate((d) => {
-      const next = new Date(d);
-      next.setDate(next.getDate() + 7);
-      return next;
-    });
+  const handleSelectDay = useCallback((date: Date) => {
+    setSelectedDate(dayStart(date));
   }, []);
 
   const handleCalculatePress = useCallback(() => {
@@ -84,9 +66,10 @@ export default function HomeScreen() {
         <EmptyState onPressCalculate={handleCalculatePress} />
       ) : (
         <HomeContent
-          weekData={weekData}
-          onPrevWeek={handlePrevWeek}
-          onNextWeek={handleNextWeek}
+          selectedDate={selectedDate}
+          onPrevDay={handlePrevDay}
+          onNextDay={handleNextDay}
+          onSelectDay={handleSelectDay}
         />
       )}
       <View style={styles.blobTopRight} pointerEvents="none" />

@@ -14,7 +14,21 @@
       "November",
       "December"
     ],
-    "weekNav": ["This week", "prayers performed"],
+    "dayNav": {
+      "prev": "Previous day",
+      "next": "Next day",
+      "label": "Performed",
+      "total": "prayers"
+    },
+    "dayNames": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ],
     "barChart": {
       "error": "Could not fetch daily goal",
       "target": "Goal",
@@ -224,6 +238,39 @@
       "cloudSubtitle": "Sync your data across devices",
       "exportTitle": "Export Records",
       "exportSubtitle": "Download your prayer history as PDF"
+    },
+    "backup": {
+      "title": "Google Drive Backup",
+      "unavailableTitle": "Google sign-in is not available in this build",
+      "unavailableSubtitle": "Google sign-in requires a development build.",
+      "notConfiguredTitle": "Google client ID is not configured",
+      "notConfiguredSubtitle": "Google Drive backup is not configured in this build.",
+      "signedInTitle": "Google account connected",
+      "signedOutTitle": "Connect with Google",
+      "signedOutSubtitle": "Sign in with Google to back up to Drive.",
+      "connect": "Connect with Google",
+      "connecting": "Connecting…",
+      "connectSuccess": "Google account connected",
+      "connectFailed": "Google sign-in failed",
+      "backupNow": "Back Up to Drive",
+      "backingUp": "Backing up…",
+      "backupSuccess": "Backup uploaded to Drive",
+      "backupSuccessDetail": "{{prayers}} prayers, {{history}} history records",
+      "backupFailed": "Backup failed",
+      "restore": "Restore from Drive",
+      "restoring": "Restoring…",
+      "restoreTitle": "Restore from backup",
+      "restoreConfirm": "Current data will be replaced with the backup. Continue?",
+      "restoreAction": "Restore",
+      "cancel": "Cancel",
+      "restoreSuccess": "Backup restored",
+      "restoreSuccessDetail": "{{prayers}} prayers, {{history}} history records",
+      "restoreFailed": "Restore failed",
+      "disconnect": "Disconnect",
+      "signedOut": "Google disconnected",
+      "lastBackup": "Last backup: {{date}}",
+      "cancelled": "Google sign-in cancelled",
+      "genericError": "An unexpected error occurred"
     }
   },
   "diger": {

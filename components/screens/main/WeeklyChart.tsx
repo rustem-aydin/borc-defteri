@@ -1,39 +1,49 @@
 import { useWeeklyHistoryQuery } from "@/hooks/useWeeklyHistoryQuery";
+import { dayKey, fromDayKey, weekKeys } from "@/lib/date";
 import { StackedBarChart } from "./StackedBarChart";
 import { WeekNavigator } from "./WeekNavigator";
 
 interface Props {
-  startOfWeek: Date;
-  endOfWeek: Date;
-  dateRangeStr: string;
-  isCurrentWeek: boolean;
-  todayDayIdx: number;
-  onPrevWeek: () => void;
-  onNextWeek: () => void;
+  selectedDate: Date;
+  onPrevDay: () => void;
+  onNextDay: () => void;
+  onSelectDay: (date: Date) => void;
 }
 
 export function WeeklyChart({
-  startOfWeek,
-  endOfWeek,
-  dateRangeStr,
-  isCurrentWeek,
-  todayDayIdx,
-  onPrevWeek,
-  onNextWeek,
+  selectedDate,
+  onPrevDay,
+  onNextDay,
+  onSelectDay,
 }: Props) {
-  const { data } = useWeeklyHistoryQuery(startOfWeek, endOfWeek);
+  const { data } = useWeeklyHistoryQuery(selectedDate);
+  const selectedKey = dayKey(selectedDate);
+  const todayKey = dayKey(new Date());
+
+  // Seçili günün Pazartesi–Pazar haftası: gelecek günler veride zaten 0.
+  const weekKeySet = new Set(weekKeys(selectedDate));
+  const weekTotal = data
+    ? data.chartData.reduce(
+        (sum, item) =>
+          weekKeySet.has(item.key) ? sum + (Number(item.val) || 0) : sum,
+        0,
+      )
+    : 0;
 
   return (
     <>
       <WeekNavigator
-        dateRangeStr={dateRangeStr}
-        weeklyTotal={data?.weeklyTotal ?? 0}
-        isCurrentWeek={isCurrentWeek}
-        todayDayIdx={todayDayIdx}
-        onPrevWeek={onPrevWeek}
-        onNextWeek={onNextWeek}
+        selectedDate={selectedDate}
+        weekTotal={weekTotal}
+        isToday={selectedKey === todayKey}
+        onPrevDay={onPrevDay}
+        onNextDay={onNextDay}
       />
-      <StackedBarChart data={data?.chartData ?? []} />
+      <StackedBarChart
+        data={data?.chartData ?? []}
+        selectedKey={selectedKey}
+        onSelectDay={(key) => onSelectDay(fromDayKey(key))}
+      />
     </>
   );
 }

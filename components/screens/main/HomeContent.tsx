@@ -7,21 +7,21 @@ import PrayerSection from "./PrayerSection";
 import WeeklySection from "./WeeklySection";
 
 interface HomeContentProps {
-  weekData: {
-    startOfWeek: Date;
-    endOfWeek: Date;
-    isCurrentWeek: boolean;
-    todayDayIdx: number;
-    dateRangeStr: string;
-  };
-  onPrevWeek: () => void;
-  onNextWeek: () => void;
+  selectedDate: Date;
+  onPrevDay: () => void;
+  onNextDay: () => void;
+  onSelectDay: (date: Date) => void;
 }
 
 /** Ekran yüksekliğine sığmayan cihazlarda içerik bu kadar px taşarsa kaydırma açılır. */
 const SCROLL_TOLERANCE = 2;
 
-function HomeContent({ weekData, onPrevWeek, onNextWeek }: HomeContentProps) {
+function HomeContent({
+  selectedDate,
+  onPrevDay,
+  onNextDay,
+  onSelectDay,
+}: HomeContentProps) {
   const styles = useStyles();
 
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -46,17 +46,14 @@ function HomeContent({ weekData, onPrevWeek, onNextWeek }: HomeContentProps) {
   const content = (
     <>
       <WeeklySection
-        startOfWeek={weekData.startOfWeek}
-        endOfWeek={weekData.endOfWeek}
-        dateRangeStr={weekData.dateRangeStr}
-        isCurrentWeek={weekData.isCurrentWeek}
-        todayDayIdx={weekData.todayDayIdx}
-        onPrevWeek={onPrevWeek}
-        onNextWeek={onNextWeek}
+        selectedDate={selectedDate}
+        onPrevDay={onPrevDay}
+        onNextDay={onNextDay}
+        onSelectDay={onSelectDay}
       />
 
       <LastPrayer />
-      <PrayerSection />
+      <PrayerSection selectedDate={selectedDate} />
     </>
   );
 

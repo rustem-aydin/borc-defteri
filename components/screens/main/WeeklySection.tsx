@@ -4,13 +4,10 @@ import React, { memo } from "react";
 import { View } from "react-native";
 
 interface WeeklySectionProps {
-  startOfWeek: Date;
-  endOfWeek: Date;
-  dateRangeStr: string;
-  isCurrentWeek: boolean;
-  todayDayIdx: number;
-  onPrevWeek: () => void;
-  onNextWeek: () => void;
+  selectedDate: Date;
+  onPrevDay: () => void;
+  onNextDay: () => void;
+  onSelectDay: (date: Date) => void;
 }
 
 function WeeklySection(props: WeeklySectionProps) {
