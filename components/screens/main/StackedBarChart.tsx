@@ -196,7 +196,7 @@ export function StackedBarChart({
   // İlk yerleşimde seçili gün bir kez ortalanır; sonra hafta anahtarı işaretlenir.
   // Sonraki seçimlerde aynı hafta içindeysek scroll konumu korunur (veri
   // penceresi uzayıp indeksler kaysa bile). Hafta sınırı geçilince o haftanın
-  // ortası (Perşembe; veride yoksa seçili gün / mevcut son gün) ortalanır.
+  // ortası (Perşembe; veride yoksa seçili gün) ortalanır.
   //
   // İlk merkezleme, ScrollView içeriği ölçülMEDEN çağrılırsa yutulur. Bu
   // yüzden mount bayrağı yalnız gerçek scrollTo çağrısından sonra işaretlenir;
@@ -236,16 +236,12 @@ export function StackedBarChart({
     // Aynı hafta: seçim, veri uzunluğu veya viewport değişse de scroll yok.
     if (scrolledWeekRef.current === weekStartKey) return;
 
-    // Hafta ortası (Perşembe) veride yoksa seçili güne, o da yoksa son güne düş.
-    // Yeni haftanın verisi henüz gelmediyse hiçbir şey yapma; data değişince
-    // bu efekt yeniden çalışır ve hafta o zaman işaretlenir.
+    // Hafta ortası (Perşembe) veride yoksa seçili güne düş (haftanın Perşembesi
+    // bugünden sonraysa gelecek günler veride olmaz). İkisi de yoksa yeni
+    // haftanın verisi henüz gelmemiştir: hiçbir şey yapma, ref'i işaretleme;
+    // data değişince bu efekt yeniden çalışır ve o zaman kaydırılır.
     const centerIndex = data.findIndex((item) => item.key === weekCenterKey);
-    const targetIndex =
-      centerIndex >= 0
-        ? centerIndex
-        : selectedIndex >= 0
-          ? selectedIndex
-          : data.length - 1;
+    const targetIndex = centerIndex >= 0 ? centerIndex : selectedIndex;
     if (targetIndex < 0) return;
 
     scrolledWeekRef.current = weekStartKey;
