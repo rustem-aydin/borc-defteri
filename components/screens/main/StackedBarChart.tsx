@@ -1,4 +1,3 @@
-import { centerOffset } from "@/lib/date";
 import { makeStyles } from "@/hooks/make-styles";
 import { i18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/ThemeContext";
@@ -10,7 +9,6 @@ import {
   LayoutChangeEvent,
   Modal,
   Pressable,
-  ScrollView,
   Text,
   TouchableWithoutFeedback,
   View,
@@ -24,22 +22,19 @@ import Svg, { G, Line, Rect, Text as SvgText } from "react-native-svg";
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 type ViewInstance = React.ComponentRef<typeof View>;
-type ScrollViewInstance = React.ComponentRef<typeof ScrollView>;
 
 const TOOLTIP_WIDTH = 160;
 const TOOLTIP_GAP = 6;
 
-/** Sabit gün sütunu genişliği: ekranda ~5-7 gün görünür. */
-const COLUMN_WIDTH = 46;
 /** Solda sabit duran eksen şeridi (değer etiketleri). */
 const AXIS_WIDTH = 36;
-/** Eksen şeridi ScrollView'un solunda durur: kart merkezine göre yarım şerit. */
-const AXIS_SHIFT = AXIS_WIDTH / 2;
 const CHART_HEIGHT = 220;
 const PADDING_TOP = 24;
 const PADDING_BOTTOM = 40;
 const PADDING_RIGHT = 10;
 const SELECTION_INSET = 4;
+/** Ölçüm gelmeden önceki render için makul grafik alanı genişliği. */
+const FALLBACK_CHART_WIDTH = 280;
 
 // ─── Tooltip Modal ──────────────────────────────────────────────────────────
 function TooltipModal({
@@ -118,30 +113,19 @@ interface StackedBarChartProps {
   data: ChartDatum[];
   /** Seçili yerel gün anahtarı (YYYY-MM-DD). */
   selectedKey: string;
-  /** Seçili günün haftasının Pazartesi anahtarı: kayma yalnız bu değişince olur. */
-  weekStartKey: string;
-  /** Seçili günün haftasının Perşembe anahtarı: hafta ortası. */
-  weekCenterKey: string;
   onSelectDay: (key: string) => void;
 }
 
 export function StackedBarChart({
   data,
   selectedKey,
-  weekStartKey,
-  weekCenterKey,
   onSelectDay,
 }: StackedBarChartProps) {
   const styles = useStyles();
   const { colors: C } = useTheme();
-  const scrollRef = useRef<ScrollViewInstance | null>(null);
-  const didMountScroll = useRef(false);
-  // Son kaydırılan hafta: aynı hafta içindeki seçim değişimi scroll tetiklemez.
-  const scrolledWeekRef = useRef<string | null>(null);
+  // Grafik satırının ölçülen genişliği: 7 sütun eşit dağılsın, biri kesilmesin.
+  const [rowWidth, setRowWidth] = useState(0);
 
-  const [viewportWidth, setViewportWidth] = useState(0);
-  // ScrollView içeriğinin gerçekten ölçüldüğü an: mount merkezlemesi buna bağlı.
-  const [contentWidth, setContentWidth] = useState(0);
   const [tooltipVisible, setTooltipVisible] = useState(false);
   const [dailyTarget, setDailyTarget] = useState<number>(5);
   const [tooltipAnchor, setTooltipAnchor] = useState<{
@@ -175,102 +159,18 @@ export function StackedBarChart({
     };
   }, []);
 
-  // Dolgu, ilk/son günün de KARTIN ortasına gelebilmesini sağlar. ScrollView
-  // soldaki eksen şeridinin yanında başladığı için sol dolgu yarım şerit
-  // kısa, sağ dolgu yarım şerit uzundur; böylece orta da kart merkezinde kalır.
-  const paddingLeft = Math.max(
-    0,
-    viewportWidth / 2 - AXIS_SHIFT - COLUMN_WIDTH / 2,
-  );
-  const paddingRight = Math.max(
-    0,
-    viewportWidth / 2 + AXIS_SHIFT - COLUMN_WIDTH / 2,
-  );
-  const daysWidth = data.length * COLUMN_WIDTH;
+  const measuredChartWidth = rowWidth > 0 ? rowWidth - AXIS_WIDTH : 0;
+  const chartWidth =
+    measuredChartWidth > 0 ? measuredChartWidth : FALLBACK_CHART_WIDTH;
+  // Sütunlar ölçülen alana eşit dağılır; sağda küçük bir nefes payı kalır.
+  const columnWidth =
+    data.length > 0 ? (chartWidth - PADDING_RIGHT) / data.length : 0;
   const chartHeight = CHART_HEIGHT - PADDING_TOP - PADDING_BOTTOM;
   const bottomY = PADDING_TOP + chartHeight;
-  const selectedIndex = data.findIndex((item) => item.key === selectedKey);
 
-  // Grafik yalnızca hafta değişince kayar.
-  //
-  // İlk yerleşimde seçili gün bir kez ortalanır; sonra hafta anahtarı işaretlenir.
-  // Sonraki seçimlerde aynı hafta içindeysek scroll konumu korunur (veri
-  // penceresi uzayıp indeksler kaysa bile). Hafta sınırı geçilince o haftanın
-  // ortası (Perşembe; veride yoksa seçili gün) ortalanır.
-  //
-  // İlk merkezleme, ScrollView içeriği ölçülMEDEN çağrılırsa yutulur. Bu
-  // yüzden mount bayrağı yalnız gerçek scrollTo çağrısından sonra işaretlenir;
-  // içerik hazır değilse onContentSizeChange aynı efekti tetikler.
-  const requiredContentWidth = paddingLeft + daysWidth + paddingRight;
-
-  useEffect(() => {
-    if (viewportWidth <= 0 || data.length === 0) return;
-
-    // Simetrik dolgu formülü asimetrik dolguda da `index * COLUMN_WIDTH`
-    // verir; kırpma her iki uçta doğru kalır (0 … (n-1) * COLUMN_WIDTH).
-
-    // İlk mount: seçili günü bir kez ortala, sonra haftayı işaretle.
-    if (!didMountScroll.current) {
-      if (selectedIndex < 0) return;
-      // İçerik henüz ölçülmediyse: onContentSizeChange bu efekti yeniden koşturur.
-      if (contentWidth + 1 < requiredContentWidth) return;
-
-      const x = centerOffset(
-        selectedIndex,
-        COLUMN_WIDTH,
-        viewportWidth,
-        data.length,
-      );
-      const frame = requestAnimationFrame(() => {
-        const node = scrollRef.current;
-        if (!node) return;
-        node.scrollTo({ x, y: 0, animated: false });
-        // Yalnız gerçek çağrıdan sonra başarılı sayılır.
-        didMountScroll.current = true;
-        scrolledWeekRef.current = weekStartKey;
-      });
-
-      return () => cancelAnimationFrame(frame);
-    }
-
-    // Aynı hafta: seçim, veri uzunluğu veya viewport değişse de scroll yok.
-    if (scrolledWeekRef.current === weekStartKey) return;
-
-    // Hafta ortası (Perşembe) veride yoksa seçili güne düş (haftanın Perşembesi
-    // bugünden sonraysa gelecek günler veride olmaz). İkisi de yoksa yeni
-    // haftanın verisi henüz gelmemiştir: hiçbir şey yapma, ref'i işaretleme;
-    // data değişince bu efekt yeniden çalışır ve o zaman kaydırılır.
-    const centerIndex = data.findIndex((item) => item.key === weekCenterKey);
-    const targetIndex = centerIndex >= 0 ? centerIndex : selectedIndex;
-    if (targetIndex < 0) return;
-
-    scrolledWeekRef.current = weekStartKey;
-    const x = centerOffset(
-      targetIndex,
-      COLUMN_WIDTH,
-      viewportWidth,
-      data.length,
-    );
-    scrollRef.current?.scrollTo({ x, y: 0, animated: true });
-  }, [
-    data,
-    selectedIndex,
-    weekStartKey,
-    weekCenterKey,
-    viewportWidth,
-    contentWidth,
-    requiredContentWidth,
-  ]);
-
-  const handleLayout = (event: LayoutChangeEvent) => {
+  const handleRowLayout = (event: LayoutChangeEvent) => {
     const { width } = event.nativeEvent.layout;
-    if (width > 0) setViewportWidth(width);
-  };
-
-  const handleContentSizeChange = (width: number) => {
-    if (width > 0 && Math.abs(width - contentWidth) > 0.5) {
-      setContentWidth(width);
-    }
+    if (width > 0 && Math.abs(width - rowWidth) > 0.5) setRowWidth(width);
   };
 
   const handleOpen = (
@@ -302,7 +202,7 @@ export function StackedBarChart({
   return (
     <>
       <View style={styles.card}>
-        <View style={styles.chartRow}>
+        <View style={styles.chartRow} onLayout={handleRowLayout}>
           <View style={styles.axisColumn}>
             {gridRatios.map((ratio, i) => {
               const val = yDomain * ratio;
@@ -334,21 +234,8 @@ export function StackedBarChart({
             </Text>
           </View>
 
-          <ScrollView
-            ref={scrollRef}
-            horizontal
-            onLayout={handleLayout}
-            onContentSizeChange={handleContentSizeChange}
-            showsHorizontalScrollIndicator={false}
-            bounces={false}
-            overScrollMode="never"
-            contentContainerStyle={{
-              paddingLeft,
-              paddingRight,
-            }}
-          >
-            <View style={{ width: daysWidth }}>
-              <Svg width={daysWidth} height={CHART_HEIGHT}>
+          <View style={{ width: chartWidth }}>
+              <Svg width={chartWidth} height={CHART_HEIGHT}>
                 <G>
                   {gridRatios.map((ratio, i) => {
                     const yPos = axisTickY(ratio);
@@ -357,7 +244,7 @@ export function StackedBarChart({
                         key={`grid-${i}`}
                         x1={0}
                         y1={yPos}
-                        x2={daysWidth - PADDING_RIGHT}
+                        x2={chartWidth - PADDING_RIGHT}
                         y2={yPos}
                         stroke={C.outlineVariant}
                       />
@@ -369,7 +256,7 @@ export function StackedBarChart({
                   <Line
                     x1={0}
                     y1={targetYPos}
-                    x2={daysWidth - PADDING_RIGHT}
+                    x2={chartWidth - PADDING_RIGHT}
                     y2={targetYPos}
                     stroke={C.tertiary}
                     strokeWidth={1.5}
@@ -379,9 +266,9 @@ export function StackedBarChart({
 
                 {data.map((item, itemIndex) => {
                   const isSelected = item.key === selectedKey;
-                  const columnX = itemIndex * COLUMN_WIDTH;
-                  const barX = columnX + COLUMN_WIDTH * 0.22;
-                  const barWidth = COLUMN_WIDTH * 0.56;
+                  const columnX = itemIndex * columnWidth;
+                  const barX = columnX + columnWidth * 0.22;
+                  const barWidth = columnWidth * 0.56;
                   let cumulativeHeight = 0;
 
                   const totalVakit = item.segments.reduce(
@@ -398,7 +285,7 @@ export function StackedBarChart({
                           <Rect
                             x={columnX + SELECTION_INSET / 2}
                             y={PADDING_TOP - 6}
-                            width={COLUMN_WIDTH - SELECTION_INSET}
+                            width={columnWidth - SELECTION_INSET}
                             height={chartHeight + PADDING_BOTTOM + 2}
                             rx={10}
                             fill={C.primary}
@@ -407,7 +294,7 @@ export function StackedBarChart({
                           <Rect
                             x={columnX + SELECTION_INSET / 2}
                             y={PADDING_TOP - 6}
-                            width={COLUMN_WIDTH - SELECTION_INSET}
+                            width={columnWidth - SELECTION_INSET}
                             height={chartHeight + PADDING_BOTTOM + 2}
                             rx={10}
                             fill="none"
@@ -461,7 +348,7 @@ export function StackedBarChart({
                       )}
 
                       <SvgText
-                        x={columnX + COLUMN_WIDTH / 2}
+                        x={columnX + columnWidth / 2}
                         y={CHART_HEIGHT - 15}
                         textAnchor="middle"
                         fontSize={11}
@@ -487,6 +374,7 @@ export function StackedBarChart({
                     key={`trigger-${item.key}`}
                     item={item}
                     index={index}
+                    columnWidth={columnWidth}
                     isSelected={item.key === selectedKey}
                     onPress={(ref) => {
                       if (item.key !== selectedKey) onSelectDay(item.key);
@@ -496,7 +384,6 @@ export function StackedBarChart({
                 ))}
               </View>
             </View>
-          </ScrollView>
         </View>
       </View>
 
@@ -514,11 +401,13 @@ export function StackedBarChart({
 function BarTrigger({
   item,
   index,
+  columnWidth,
   isSelected,
   onPress,
 }: {
   item: ChartDatum;
   index: number;
+  columnWidth: number;
   isSelected: boolean;
   onPress: (ref: React.RefObject<ViewInstance | null>) => void;
 }) {
@@ -529,9 +418,9 @@ function BarTrigger({
       collapsable={false}
       style={{
         position: "absolute",
-        left: index * COLUMN_WIDTH,
+        left: index * columnWidth,
         top: 0,
-        width: COLUMN_WIDTH,
+        width: columnWidth,
         height: "100%",
       }}
     >

@@ -1,11 +1,8 @@
-import { useWeeklyHistoryQuery } from "@/hooks/useWeeklyHistoryQuery";
 import {
-  dayKey,
-  fromDayKey,
-  weekCenterKeyOf,
-  weekKeys,
-  weekStartKeyOf,
-} from "@/lib/date";
+  buildWeekChartData,
+  useWeeklyHistoryQuery,
+} from "@/hooks/useWeeklyHistoryQuery";
+import { dayKey, fromDayKey, weekKeys } from "@/lib/date";
 import { StackedBarChart } from "./StackedBarChart";
 import { WeekNavigator } from "./WeekNavigator";
 
@@ -25,19 +22,15 @@ export function WeeklyChart({
   const { data } = useWeeklyHistoryQuery(selectedDate);
   const selectedKey = dayKey(selectedDate);
   const todayKey = dayKey(new Date());
-  // Grafik yalnızca bu iki anahtar değiştiğinde (hafta sınırı) kayar.
-  const weekStartKey = weekStartKeyOf(selectedKey);
-  const weekCenterKey = weekCenterKeyOf(selectedKey);
 
-  // Seçili günün Pazartesi–Pazar haftası: gelecek günler veride zaten 0.
-  const weekKeySet = new Set(weekKeys(selectedDate));
-  const weekTotal = data
-    ? data.chartData.reduce(
-        (sum, item) =>
-          weekKeySet.has(item.key) ? sum + (Number(item.val) || 0) : sum,
-        0,
-      )
-    : 0;
+  // Haftanın 7 günü her zaman görünür: istatistiği olmayan (gelecek) günler boş.
+  const weekDayKeys = weekKeys(selectedDate);
+  const chartData = buildWeekChartData(weekDayKeys, data?.chartData ?? []);
+  // Haftalık toplam: 7 günün toplamı (veri yoksa o gün 0).
+  const weekTotal = chartData.reduce(
+    (sum, item) => sum + (Number(item.val) || 0),
+    0,
+  );
 
   return (
     <>
@@ -49,11 +42,12 @@ export function WeeklyChart({
         onNextDay={onNextDay}
       />
       <StackedBarChart
-        data={data?.chartData ?? []}
+        data={chartData}
         selectedKey={selectedKey}
-        weekStartKey={weekStartKey}
-        weekCenterKey={weekCenterKey}
-        onSelectDay={(key) => onSelectDay(fromDayKey(key))}
+        onSelectDay={(key) => {
+          // Gelecek gün seçilemez; bugünden sonraki sütunlar yalnız görünür.
+          if (key <= todayKey) onSelectDay(fromDayKey(key));
+        }}
       />
     </>
   );

@@ -1,4 +1,4 @@
-import { buildDayWindow, dayKey, eachDay, fromDayKey, weekKeys } from "@/lib/date";
+import { dayKey, fromDayKey, weekKeys } from "@/lib/date";
 import { i18n } from "@/lib/i18n";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSQLiteContext } from "expo-sqlite";
@@ -46,20 +46,48 @@ function emptyDayStats(): { total: number; vakit: Record<Vakit, number> } {
   };
 }
 
+const FILLED_COLOR = "#059669";
+const EMPTY_COLOR = "#bec9c8";
+
+/** İstatistiği olmayan gün için grafikte görünen boş sütun verisi. */
+export function createEmptyChartDatum(key: string): ChartDatum {
+  const day = fromDayKey(key);
+  const weekdayIdx = (day.getDay() + 6) % 7;
+  const months = i18n.t("home.months") as string[];
+
+  return {
+    key,
+    day: i18n.t(`diger.gunler.${weekdayIdx}`),
+    dateLabel: `${day.getDate()} ${months[day.getMonth()]}`,
+    val: "0",
+    color: EMPTY_COLOR,
+    segments: [],
+  };
+}
+
+/**
+ * Haftanın 7 anahtarını sırayla ChartDatum'a çevirir; veride bulunmayan
+ * (gelecek ya da henüz gelmemiş) gün boş sütun olarak yer alır.
+ */
+export function buildWeekChartData(
+  weekDayKeys: string[],
+  chartData: ChartDatum[],
+): ChartDatum[] {
+  const byKey = new Map(chartData.map((item) => [item.key, item]));
+  return weekDayKeys.map((key) => byKey.get(key) ?? createEmptyChartDatum(key));
+}
+
 export function useWeeklyHistoryQuery(selectedDate: Date) {
   const db = useSQLiteContext();
-  const { start, end } = buildDayWindow(selectedDate);
-  // Seçili haftanın tamamı pencerede olsun: eski bir gün seçildiğinde pencere
-  // o günde başlar ve haftanın ilk günleri eksik kalırdı.
-  const weekStartKey = weekKeys(selectedDate)[0];
-  const queryStart =
-    weekStartKey < dayKey(start) ? fromDayKey(weekStartKey) : start;
-  const startKey = dayKey(queryStart);
-  const endKey = dayKey(end);
+  // Yalnız seçili Pazartesi–Pazar haftası sorgulanır.
+  const weekDayKeys = weekKeys(selectedDate);
+  const startDate = fromDayKey(weekDayKeys[0]);
+  const endDate = fromDayKey(weekDayKeys[6]);
+  endDate.setHours(23, 59, 59, 999);
 
   return useQuery({
-    // Pencere seçilen günle genişler; aynı pencerede gezinmek yeniden sorgu açmaz.
-    queryKey: ["weeklyHistory", startKey, endKey],
+    // Hafta kimliği Pazartesi anahtarıdır: hafta içinde gezinmek yeniden sorgu açmaz.
+    queryKey: ["weeklyHistory", weekDayKeys[0]],
     queryFn: async () => {
       const result = await db.getAllAsync<{
         tarih: string;
@@ -67,18 +95,15 @@ export function useWeeklyHistoryQuery(selectedDate: Date) {
         vakit_id: string;
       }>(
         "SELECT tarih, islem, vakit_id FROM history_logs WHERE tarih >= ? AND tarih <= ? AND islem < 0 ORDER BY tarih ASC;",
-        [queryStart.toISOString(), end.toISOString()],
+        [startDate.toISOString(), endDate.toISOString()],
       );
 
-      const days = eachDay(queryStart, end);
       const statsByKey = new Map(
-        days.map((day) => [dayKey(day), emptyDayStats()]),
+        weekDayKeys.map((key) => [key, emptyDayStats()]),
       );
-      const months = i18n.t("home.months") as string[];
 
       result.forEach((log) => {
-        const logDay = new Date(log.tarih);
-        const stats = statsByKey.get(dayKey(logDay));
+        const stats = statsByKey.get(dayKey(new Date(log.tarih)));
         if (!stats) return;
 
         const count = Math.abs(log.islem);
@@ -88,19 +113,19 @@ export function useWeeklyHistoryQuery(selectedDate: Date) {
         }
       });
 
-      const chartData: ChartDatum[] = days.map((day) => {
-        const stats = statsByKey.get(dayKey(day))!;
-        const weekdayIdx = (day.getDay() + 6) % 7;
+      const chartData = weekDayKeys.map((key) => {
+        const stats = statsByKey.get(key)!;
+        const base = createEmptyChartDatum(key);
+        if (stats.total === 0) return base;
+
         const segments = VAKITLER.filter((v) => stats.vakit[v] > 0).map(
           (v) => ({ vakit: v, c: VAKITLER_COLORS[v], h: stats.vakit[v] }),
         );
 
         return {
-          key: dayKey(day),
-          day: i18n.t(`diger.gunler.${weekdayIdx}`),
-          dateLabel: `${day.getDate()} ${months[day.getMonth()]}`,
+          ...base,
           val: stats.total.toString(),
-          color: stats.total > 0 ? "#059669" : "#bec9c8",
+          color: FILLED_COLOR,
           segments,
         };
       });
