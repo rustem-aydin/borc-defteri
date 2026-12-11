@@ -1,4 +1,5 @@
 import { makeStyles } from "@/hooks/make-styles";
+import { DEFAULT_WEEKLY_TARGET, resolveWeeklyTarget, weekProgressPercent } from "@/lib/weeklyStats";
 import { i18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/ThemeContext";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -24,8 +25,6 @@ interface WeekNavigatorProps {
   onNextDay: () => void;
   loading?: boolean;
 }
-
-const DEFAULT_WEEKLY_TARGET = 35;
 
 function SkeletonPulse({ style }: { style: StyleProp<ViewStyle> }) {
   const [opacity] = useState(() => new Animated.Value(0.3));
@@ -82,12 +81,7 @@ export function WeekNavigator({
           "@target_daily",
           "@target_weekly",
         ]);
-        const daily = storedDaily ? Number(storedDaily) || 0 : 0;
-        const weekly = storedWeekly
-          ? Number(storedWeekly) || DEFAULT_WEEKLY_TARGET
-          : DEFAULT_WEEKLY_TARGET;
-        // Haftalık hedef hiçbir zaman günlük hedefin 7 katının altına inmez.
-        setWeeklyTarget(Math.max(weekly, daily * 7));
+        setWeeklyTarget(resolveWeeklyTarget(storedDaily, storedWeekly));
       } catch (error) {
         console.log("Hedef çekilemedi:", error);
       }
@@ -129,10 +123,7 @@ export function WeekNavigator({
 
   const safeWeekTotal = Number(weekTotal) || 0;
   const isWeekTargetReached = safeWeekTotal >= weeklyTarget;
-  const weekProgressPercent =
-    weeklyTarget > 0
-      ? Math.min((safeWeekTotal / weeklyTarget) * 100, 100)
-      : 0;
+  const progressPercent = weekProgressPercent(safeWeekTotal, weeklyTarget);
   const weeklyLabel = i18n.t("goals.weeklyGoal");
   const prayerUnit = i18n.t("home.dayNav.total");
 
@@ -194,7 +185,7 @@ export function WeekNavigator({
             style={[
               styles.weeklyProgressFill,
               {
-                width: `${weekProgressPercent}%`,
+                width: `${progressPercent}%`,
                 backgroundColor: isWeekTargetReached
                   ? C.tertiary
                   : C.secondary,

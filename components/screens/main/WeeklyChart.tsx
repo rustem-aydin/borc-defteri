@@ -3,6 +3,11 @@ import {
   useWeeklyHistoryQuery,
 } from "@/hooks/useWeeklyHistoryQuery";
 import { dayKey, fromDayKey, weekKeys } from "@/lib/date";
+import {
+  isSelectableDayKey,
+  isWeekPending,
+  sumWeekTotal,
+} from "@/lib/weeklyStats";
 import { StackedBarChart } from "./StackedBarChart";
 import { WeekNavigator } from "./WeekNavigator";
 
@@ -19,18 +24,18 @@ export function WeeklyChart({
   onNextDay,
   onSelectDay,
 }: Props) {
-  const { data } = useWeeklyHistoryQuery(selectedDate);
+  const { data, isLoading, isPlaceholderData } =
+    useWeeklyHistoryQuery(selectedDate);
   const selectedKey = dayKey(selectedDate);
   const todayKey = dayKey(new Date());
 
   // Haftanın 7 günü her zaman görünür: istatistiği olmayan (gelecek) günler boş.
   const weekDayKeys = weekKeys(selectedDate);
   const chartData = buildWeekChartData(weekDayKeys, data?.chartData ?? []);
-  // Haftalık toplam: 7 günün toplamı (veri yoksa o gün 0).
-  const weekTotal = chartData.reduce(
-    (sum, item) => sum + (Number(item.val) || 0),
-    0,
-  );
+  const weekTotal = sumWeekTotal(chartData);
+  // Hafta sınırı geçilirken keepPreviousData eski haftanın satırlarını tutar;
+  // o an toplam/çubuk "0" basmak yerine iskelet gösterilir.
+  const pending = isWeekPending(isLoading, isPlaceholderData);
 
   return (
     <>
@@ -40,13 +45,17 @@ export function WeeklyChart({
         isToday={selectedKey === todayKey}
         onPrevDay={onPrevDay}
         onNextDay={onNextDay}
+        loading={pending}
       />
       <StackedBarChart
         data={chartData}
         selectedKey={selectedKey}
+        loading={pending}
         onSelectDay={(key) => {
           // Gelecek gün seçilemez; bugünden sonraki sütunlar yalnız görünür.
-          if (key <= todayKey) onSelectDay(fromDayKey(key));
+          if (isSelectableDayKey(key, todayKey)) {
+            onSelectDay(fromDayKey(key));
+          }
         }}
       />
     </>

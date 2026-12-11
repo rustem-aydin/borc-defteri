@@ -17,7 +17,6 @@
     "dayNav": {
       "prev": "Previous day",
       "next": "Next day",
-      "label": "Performed",
       "total": "prayers"
     },
     "dayNames": [

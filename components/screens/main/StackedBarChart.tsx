@@ -1,4 +1,5 @@
 import { makeStyles } from "@/hooks/make-styles";
+import { chartColumnWidth } from "@/lib/weeklyStats";
 import { i18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/ThemeContext";
 import type { ChartDatum } from "@/hooks/useWeeklyHistoryQuery";
@@ -114,12 +115,15 @@ interface StackedBarChartProps {
   /** Seçili yerel gün anahtarı (YYYY-MM-DD). */
   selectedKey: string;
   onSelectDay: (key: string) => void;
+  /** Hafta verisi hazır değilken çubuk yerine iskelet gösterilir. */
+  loading?: boolean;
 }
 
 export function StackedBarChart({
   data,
   selectedKey,
   onSelectDay,
+  loading = false,
 }: StackedBarChartProps) {
   const styles = useStyles();
   const { colors: C } = useTheme();
@@ -163,8 +167,7 @@ export function StackedBarChart({
   const chartWidth =
     measuredChartWidth > 0 ? measuredChartWidth : FALLBACK_CHART_WIDTH;
   // Sütunlar ölçülen alana eşit dağılır; sağda küçük bir nefes payı kalır.
-  const columnWidth =
-    data.length > 0 ? (chartWidth - PADDING_RIGHT) / data.length : 0;
+  const columnWidth = chartColumnWidth(chartWidth, data.length);
   const chartHeight = CHART_HEIGHT - PADDING_TOP - PADDING_BOTTOM;
   const bottomY = PADDING_TOP + chartHeight;
 
@@ -183,6 +186,26 @@ export function StackedBarChart({
       setTooltipVisible(true);
     });
   };
+
+  if (loading) {
+    // Hafta verisi hazır değil (ilk yükleme / hafta sınırı geçişi): boş çubuk
+    // yerine iskelet çizilir, böylece kart bir an "0" göstermez.
+    return (
+      <View style={styles.card}>
+        <View
+          style={[styles.chartRow, styles.skeletonRow]}
+          onLayout={handleRowLayout}
+          testID="weekly-chart-skeleton"
+        >
+          {Array.from({ length: 7 }, (_, i) => (
+            <View key={i} style={styles.skeletonColumn}>
+              <View style={styles.skeletonBar} />
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  }
 
   if (data.length === 0) return null;
 
@@ -481,6 +504,25 @@ const useStyles = makeStyles((C) => ({
   },
   chartRow: {
     flexDirection: "row",
+  },
+  skeletonRow: {
+    height: CHART_HEIGHT,
+    alignItems: "flex-end",
+    justifyContent: "space-around",
+    paddingHorizontal: 16,
+    paddingBottom: PADDING_BOTTOM,
+    paddingTop: PADDING_TOP,
+  },
+  skeletonColumn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+  },
+  skeletonBar: {
+    width: "56%",
+    height: "60%",
+    borderRadius: 4,
+    backgroundColor: C.surfaceContainerHigh,
   },
   axisColumn: {
     width: AXIS_WIDTH,

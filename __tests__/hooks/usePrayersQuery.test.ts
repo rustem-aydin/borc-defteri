@@ -5,6 +5,7 @@ import {
   usePrayersQuery,
   usePushUpdate,
 } from "@/hooks/usePrayersQuery";
+import { dayKey, dayStart } from "@/lib/date";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
@@ -132,17 +133,9 @@ describe("usePushUpdate", () => {
 
     const { result } = await renderHook(() => usePushUpdate(), { wrapper });
     await act(async () => {
-      await result.current("sabah", 1, new Date(2026, 11, 7, 23, 30));
+      await result.current("sabah", 1, new Date(2020, 0, 5, 23, 30));
     });
 
-    // Yazım kuyruğa alınır; INSERT çağrısı bir sonraki mikro görevde gelir.
-    await waitFor(() =>
-      expect(
-        mockDb.runAsync.mock.calls.some((call) =>
-          String(call[0]).startsWith("INSERT INTO history_logs"),
-        ),
-      ).toBe(true),
-    );
     const insertCall = mockDb.runAsync.mock.calls.find((call) =>
       String(call[0]).startsWith("INSERT INTO history_logs"),
     );
@@ -150,9 +143,31 @@ describe("usePushUpdate", () => {
     const parsed = new Date(written);
 
     expect(parsed.getHours()).toBe(12);
-    expect(parsed.getFullYear()).toBe(2026);
-    expect(parsed.getMonth()).toBe(11);
-    expect(parsed.getDate()).toBe(7);
+    expect(parsed.getFullYear()).toBe(2020);
+    expect(parsed.getMonth()).toBe(0);
+    expect(parsed.getDate()).toBe(5);
+  });
+
+  it("stamps a tap on today with the real instant instead of local noon", async () => {
+    const { queryClient, wrapper } = createWrapper();
+    seedCache(queryClient);
+
+    const before = Date.now();
+    const { result } = await renderHook(() => usePushUpdate(), { wrapper });
+    await act(async () => {
+      // Ana ekran seçili günü gece yarısıyla geçer.
+      await result.current("sabah", 1, dayStart(new Date()));
+    });
+    const after = Date.now();
+
+    const insertCall = mockDb.runAsync.mock.calls.find((call) =>
+      String(call[0]).startsWith("INSERT INTO history_logs"),
+    );
+    const parsed = new Date(insertCall?.[1]?.[0] as string);
+
+    expect(parsed.getTime()).toBeGreaterThanOrEqual(before);
+    expect(parsed.getTime()).toBeLessThanOrEqual(after);
+    expect(dayKey(parsed)).toBe(dayKey(new Date(before)));
   });
 
   it("does not write when the debt is already zero", async () => {
@@ -169,6 +184,36 @@ describe("usePushUpdate", () => {
 
     expect(mockDb.withTransactionAsync).not.toHaveBeenCalled();
     expect(mockDb.runAsync).not.toHaveBeenCalled();
+  });
+
+  it("does not invalidate before the queued write commits", async () => {
+    const { queryClient, wrapper } = createWrapper();
+    seedCache(queryClient);
+    const invalidateSpy = jest.spyOn(queryClient, "invalidateQueries");
+
+    let releaseTransaction: () => void = () => {};
+    const started = Promise.withResolvers<void>();
+    mockDb.withTransactionAsync.mockImplementation(() => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      releaseTransaction = resolve;
+      started.resolve();
+      return promise;
+    });
+
+    const { result } = await renderHook(() => usePushUpdate(), { wrapper });
+    const pending = result.current("sabah", -1);
+    await started.promise;
+
+    // COMMIT öncesi hiçbir yeniden okuma tetiklenmemeli: aksi halde üst kart
+    // son dokunuşu atlayan eski bir haftalık toplamı okuyabilir.
+    expect(invalidateSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      releaseTransaction();
+      await pending;
+    });
+
+    expect(invalidateSpy).toHaveBeenCalled();
   });
 
   it("invalidates the history screen as well as the home queries", async () => {

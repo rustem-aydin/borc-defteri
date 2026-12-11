@@ -1,15 +1,13 @@
+import { i18n } from "@/lib/i18n";
 import {
   addDays,
-  buildDayWindow,
-  centerOffset,
   dayKey,
   dayStart,
-  eachDay,
   fromDayKey,
+  logTimeLabel,
+  resolveLogTimestamp,
   toLogTimestamp,
-  weekCenterKeyOf,
   weekKeys,
-  weekStartKeyOf,
 } from "@/lib/date";
 
 describe("dayStart", () => {
@@ -52,6 +50,78 @@ describe("toLogTimestamp", () => {
   });
 });
 
+describe("resolveLogTimestamp", () => {
+  const now = new Date(2026, 11, 7, 14, 5, 30);
+
+  it("stamps today's record with the real instant", () => {
+    const iso = resolveLogTimestamp(new Date(2026, 11, 7, 9, 15), now);
+
+    expect(iso).toBe(now.toISOString());
+  });
+
+  it("stamps today's record even when the selected day is at local midnight", () => {
+    // Ana ekran seçili günü gece yarısıyla taşır: saat kaybolmamalı.
+    const iso = resolveLogTimestamp(dayStart(now), now);
+
+    expect(new Date(iso).getHours()).toBe(14);
+    expect(new Date(iso).getMinutes()).toBe(5);
+  });
+
+  it("writes a past day at its local noon", () => {
+    const iso = resolveLogTimestamp(new Date(2026, 11, 3, 21, 45), now);
+    const parsed = new Date(iso);
+
+    expect(parsed.getHours()).toBe(12);
+    expect(dayKey(parsed)).toBe("2026-12-03");
+  });
+
+  it("uses the real instant when no day is given", () => {
+    expect(resolveLogTimestamp(undefined, now)).toBe(now.toISOString());
+  });
+
+  it("gives distinct stamps to two taps in the same second only if time moves", () => {
+    const later = new Date(now.getTime() + 1500);
+    expect(resolveLogTimestamp(dayStart(now), now)).not.toBe(
+      resolveLogTimestamp(dayStart(later), later),
+    );
+  });
+});
+
+describe("logTimeLabel", () => {
+  const now = new Date(2026, 11, 7, 18, 0, 0);
+
+  it("shows the clock time for a record made today", () => {
+    const label = logTimeLabel(new Date(2026, 11, 7, 14, 5).toISOString(), now);
+
+    expect(label).toContain("14");
+    expect(label).toContain("05");
+  });
+
+  it("shows only the date for a past day (its noon stamp is not a real time)", () => {
+    const label = logTimeLabel(
+      toLogTimestamp(new Date(2026, 11, 3, 21, 45)),
+      now,
+    );
+
+    expect(label).not.toContain("12");
+    expect(label).toContain("3");
+    expect(label.toLowerCase()).not.toContain(":");
+
+    const months = i18n.t("home.months") as string[];
+    expect(label).toContain(months[11]);
+  });
+
+  it("treats yesterday as a past day", () => {
+    const label = logTimeLabel(
+      toLogTimestamp(new Date(2026, 11, 6, 7, 0)),
+      now,
+    );
+
+    expect(label).not.toContain(":");
+    expect(label).toContain("6");
+  });
+});
+
 describe("dayKey / fromDayKey", () => {
   it("round-trips a local day", () => {
     const date = new Date(2026, 11, 7);
@@ -61,63 +131,6 @@ describe("dayKey / fromDayKey", () => {
 
   it("pads month and day", () => {
     expect(dayKey(new Date(2026, 0, 5))).toBe("2026-01-05");
-  });
-});
-
-describe("buildDayWindow", () => {
-  const today = new Date(2026, 11, 7, 15, 30);
-
-  it("covers the last 30 local days including today", () => {
-    const { start, end } = buildDayWindow(today, today);
-
-    expect(dayKey(start)).toBe("2026-11-08");
-    expect(eachDay(start, end)).toHaveLength(30);
-  });
-
-  it("ends at today's last millisecond, never tomorrow", () => {
-    const { end } = buildDayWindow(today, today);
-
-    expect(end.getDate()).toBe(7);
-    expect(end.getHours()).toBe(23);
-    expect(end.getMinutes()).toBe(59);
-  });
-
-  it("extends the window when the selected day is older than 30 days", () => {
-    const { start } = buildDayWindow(new Date(2026, 9, 1), today);
-
-    expect(dayKey(start)).toBe("2026-10-01");
-  });
-
-  it("clamps a future selection back to today", () => {
-    const { start } = buildDayWindow(new Date(2026, 11, 20), today);
-
-    expect(dayKey(start)).toBe("2026-11-08");
-  });
-
-  it("keeps a selected day inside the default window without shrinking it", () => {
-    const { start } = buildDayWindow(new Date(2026, 11, 1), today);
-
-    expect(dayKey(start)).toBe("2026-11-08");
-  });
-});
-
-describe("centerOffset", () => {
-  const columnWidth = 46;
-
-  it("centers the first day at the top of the scroll range", () => {
-    expect(centerOffset(0, columnWidth, 360, 30)).toBe(0);
-  });
-
-  it("centers a middle day at index * columnWidth", () => {
-    expect(centerOffset(10, columnWidth, 360, 30)).toBe(460);
-  });
-
-  it("clamps the last day to the maximum scroll", () => {
-    expect(centerOffset(29, columnWidth, 360, 30)).toBe(29 * columnWidth);
-  });
-
-  it("returns zero when the only day fills the viewport", () => {
-    expect(centerOffset(0, columnWidth, 360, 1)).toBe(0);
   });
 });
 
@@ -156,41 +169,12 @@ describe("weekKeys", () => {
       "2027-01-03",
     ]);
   });
-});
 
-describe("weekStartKeyOf", () => {
-  it("returns the same Monday for every weekday of the week", () => {
-    const expected = "2026-12-07";
+  it("moves to the previous week when the selected day is a Monday", () => {
+    const keys = weekKeys(new Date(2026, 11, 7));
 
-    ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-13"].forEach(
-      (key) => {
-        expect(weekStartKeyOf(key)).toBe(expected);
-      },
-    );
-  });
-
-  it("treats Sunday as the last day of the previous Monday's week", () => {
-    expect(weekStartKeyOf("2026-12-13")).toBe("2026-12-07");
-    expect(weekStartKeyOf("2026-12-06")).toBe("2026-11-30");
-  });
-
-  it("keeps Monday itself as the week start (previous Sunday is another week)", () => {
-    expect(weekStartKeyOf("2026-12-07")).toBe("2026-12-07");
-    expect(weekStartKeyOf("2026-12-06")).not.toBe(
-      weekStartKeyOf("2026-12-07"),
-    );
-  });
-});
-
-describe("weekCenterKeyOf", () => {
-  it("returns the Thursday of the week for any day in it", () => {
-    expect(weekCenterKeyOf("2026-12-07")).toBe("2026-12-10");
-    expect(weekCenterKeyOf("2026-12-09")).toBe("2026-12-10");
-    expect(weekCenterKeyOf("2026-12-13")).toBe("2026-12-10");
-  });
-
-  it("moves to the next Thursday across a week boundary", () => {
-    expect(weekCenterKeyOf("2026-12-06")).toBe("2026-12-03");
-    expect(weekCenterKeyOf("2026-12-07")).toBe("2026-12-10");
+    expect(keys[0]).toBe("2026-12-07");
+    expect(weekKeys(new Date(2026, 11, 8))[0]).toBe("2026-12-07");
+    expect(weekKeys(new Date(2026, 11, 14))[0]).toBe("2026-12-14");
   });
 });
