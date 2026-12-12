@@ -7,7 +7,6 @@ import { NotificationsSection } from "@/components/screens/settings/Notification
 import { SecuritySection } from "@/components/screens/settings/SecuritySection";
 import { SupportSection } from "@/components/screens/settings/SupportSection";
 import { TargetSection } from "@/components/screens/settings/Targets";
-import { VitrSection } from "@/components/screens/settings/VitrSection";
 import { makeStyles } from "@/hooks/make-styles";
 import { i18n } from "@/lib/i18n";
 import { ScrollView, View } from "react-native";
@@ -29,7 +28,6 @@ export default function SettingsScreen() {
       >
         <HeroSection />
         <View style={styles.sections}>
-          <VitrSection />
           <MadhabSection />
           <TargetSection />
           {/* <LanguageSection /> */}
