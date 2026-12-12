@@ -1,0 +1,51 @@
+name: CI
+
+# Gate for PRs into master, plus master pushes and manual runs.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Day-count logic in hooks/Usekazaform.ts and its tests assume Turkish local
+  # calendar days; the runner defaults to UTC and shifts results.
+  TZ: Europe/Istanbul
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # No build step on purpose: this is an Expo app (expo-router), it has no
+      # `build` script. Shipping artifacts are produced by EAS, not here.
+      #
+      # No lint step on purpose: `expo lint` currently reports 29 errors on
+      # master (react-hooks/react-compiler diagnostics: Animated refs read
+      # during render, shared value writes, manual memoization the compiler
+      # cannot preserve). Clearing them needs Animated -> reanimated worklets
+      # rewrites in shipping screens, which is not a CI change. Add
+      # `npm run lint` back once that debt is paid.
+      - name: Test
+        run: npm test -- --ci
