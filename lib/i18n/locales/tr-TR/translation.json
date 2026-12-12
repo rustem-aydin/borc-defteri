@@ -14,7 +14,20 @@
       "Kasım",
       "Aralık"
     ],
-    "weekNav": ["Bu hafta", "kılınan namazlar"],
+    "dayNav": {
+      "prev": "Önceki gün",
+      "next": "Sonraki gün",
+      "total": "namaz"
+    },
+    "dayNames": [
+      "Pazartesi",
+      "Salı",
+      "Çarşamba",
+      "Perşembe",
+      "Cuma",
+      "Cumartesi",
+      "Pazar"
+    ],
     "barChart": {
       "error": "Günlük hedef alınamadı",
       "target": "Hedef",

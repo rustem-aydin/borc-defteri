@@ -1,3 +1,4 @@
+import { resolveLogTimestamp } from "@/lib/date";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback } from "react";
@@ -42,7 +43,12 @@ export function usePushUpdate() {
   const queryClient = useQueryClient();
 
   return useCallback(
-    async (vakit_id: string, change: number) => {
+    /**
+     * `tarih` bugünse kayıt gerçek saatle yazılır (Geçmiş'te saat ve aynı gün
+     * sırası korunur). Geçmiş bir günse o günün YEREL 12:00'ine yazılır; saat
+     * dilimi ne olursa olsun aynı takvim gününe düşer. `tarih` yoksa bugünün anı.
+     */
+    async (vakit_id: string, change: number, tarih?: Date) => {
       // İyimser güncelleme: sayaç, DB turunu beklemeden anında değişir.
       const previous = queryClient.getQueryData<PrayersData>(PRAYERS_KEY);
       const current =
@@ -66,13 +72,13 @@ export function usePushUpdate() {
         });
       }
 
-      const tarih = new Date().toISOString();
+      const logTarih = resolveLogTimestamp(tarih);
 
       const runWrite = async () => {
         await db.withTransactionAsync(async () => {
           await db.runAsync(
             "INSERT INTO history_logs (tarih, islem, vakit_id) VALUES (?, ?, ?)",
-            [tarih, change, vakit_id],
+            [logTarih, change, vakit_id],
           );
           // Artırma/azaltma SQL'de yapılır: hızlı çift dokunuşta kayıp güncelleme olmaz.
           await db.runAsync(
@@ -81,16 +87,22 @@ export function usePushUpdate() {
           );
         });
       };
-      // Yazım sıraya alınır; çağıran bekletilmez (iyimser güncelleme zaten yapıldı).
-      writeQueue = writeQueue.then(runWrite, runWrite).catch((error) => {
-        console.warn("Kaza kaydı yazılamadı", error);
-        queryClient.invalidateQueries({ queryKey: PRAYERS_KEY });
-      });
+      // Yazım sıraya alınır. Geçersiz kılma COMMIT'ten SONRA yapılır: aksi
+      // halde yeniden okuma eski satırı görebilir ve üst karttaki haftalık
+      // toplam son dokunuşu atlar.
+      writeQueue = writeQueue
+        .then(runWrite, runWrite)
+        .catch((error) => {
+          console.warn("Kaza kaydı yazılamadı", error);
+        })
+        .finally(() => {
+          void queryClient.invalidateQueries({ queryKey: PRAYERS_KEY });
+          void queryClient.invalidateQueries({ queryKey: ["weeklyHistory"] });
+          void queryClient.invalidateQueries({ queryKey: ["lastPrayer"] });
+          void queryClient.invalidateQueries({ queryKey: ["history"] });
+        });
 
-      queryClient.invalidateQueries({ queryKey: PRAYERS_KEY });
-      queryClient.invalidateQueries({ queryKey: ["weeklyHistory"] });
-      queryClient.invalidateQueries({ queryKey: ["lastPrayer"] });
-      queryClient.invalidateQueries({ queryKey: ["history"] });
+      return writeQueue;
     },
     [db, queryClient],
   );

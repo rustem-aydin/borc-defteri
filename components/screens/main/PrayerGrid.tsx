@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { useMadhab } from "@/hooks/useMadhab";
 import { PrayerCard } from "./PrayerCard";
 
-export function PrayerGrid() {
+export function PrayerGrid({ selectedDate }: { selectedDate: Date }) {
   const { madhab } = useMadhab();
   const { data } = usePrayersQuery();
   const pushUpdate = usePushUpdate();
@@ -29,10 +29,10 @@ export function PrayerGrid() {
             color={meta.color}
             image={meta.image}
             onDecrement={() => {
-              void pushUpdate(prayer.vakit_id, -1);
+              void pushUpdate(prayer.vakit_id, -1, selectedDate);
             }}
             onIncrement={() => {
-              void pushUpdate(prayer.vakit_id, +1);
+              void pushUpdate(prayer.vakit_id, +1, selectedDate);
             }}
           />
         );
