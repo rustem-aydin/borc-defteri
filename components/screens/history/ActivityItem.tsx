@@ -1,5 +1,6 @@
 import { makeStyles } from "@/hooks/make-styles";
 import type { HistoryLog } from "@/hooks/useHistoryQuery";
+import { logTimeLabel } from "@/lib/date";
 import { i18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/ThemeContext";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -25,13 +26,6 @@ const VAKIT_LABELS: Record<string, string> = {
 };
 
 export type { HistoryLog };
-
-function formatTime(dateStr: string) {
-  return new Date(dateStr).toLocaleTimeString("tr-TR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 interface ActivityItemProps {
   item: HistoryLog;
@@ -75,7 +69,7 @@ export function ActivityItem({
         <View style={styles.infoContainer}>
           <Text style={styles.vakitText}>{VAKIT_LABELS[item.vakit_id]}</Text>
           <View style={styles.statusRow}>
-            <Text style={styles.timeText}>{formatTime(item.tarih)}</Text>
+            <Text style={styles.timeText}>{logTimeLabel(item.tarih)}</Text>
             <View style={styles.dot} />
             <Text
               style={[

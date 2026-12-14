@@ -113,7 +113,7 @@ export const historyQueryOptions = (db: SQLiteDatabase) => ({
     const logs = await db.getAllAsync<HistoryLog>(
       `SELECT id, tarih, islem, vakit_id FROM history_logs
        WHERE tarih >= ?
-       ORDER BY tarih DESC`,
+       ORDER BY id DESC`,
       [getHistoryCutoff().toISOString()],
     );
     return groupLogs(logs);

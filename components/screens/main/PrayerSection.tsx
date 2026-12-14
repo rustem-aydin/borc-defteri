@@ -3,10 +3,14 @@ import { PrayerGrid } from "@/components/screens/main/PrayerGrid";
 import React, { memo } from "react";
 import { View } from "react-native";
 
-function PrayerSection() {
+interface PrayerSectionProps {
+  selectedDate: Date;
+}
+
+function PrayerSection({ selectedDate }: PrayerSectionProps) {
   return (
     <View>
-      <PrayerGrid />
+      <PrayerGrid selectedDate={selectedDate} />
     </View>
   );
 }

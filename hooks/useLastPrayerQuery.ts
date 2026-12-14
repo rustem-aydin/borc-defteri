@@ -1,3 +1,4 @@
+import { logTimeLabel } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { useSQLiteContext } from "expo-sqlite";
 
@@ -21,7 +22,9 @@ export function useLastPrayerQuery(labels: LastPrayerLabels) {
     queryKey: ["lastPrayer"],
     queryFn: async () => {
       const last = await db.getFirstAsync<LastPrayerRow>(
-        "SELECT tarih, islem, vakit_id FROM history_logs ORDER BY tarih DESC LIMIT 1",
+        // Sıra id'ye göredir: aynı gün kayıtları aynı saniyeye düşse bile
+        // sorgu son ekleneni (günün son hareketini) döndürür.
+        "SELECT tarih, islem, vakit_id FROM history_logs ORDER BY id DESC LIMIT 1",
       );
       if (!last) return "—";
 
@@ -31,25 +34,17 @@ export function useLastPrayerQuery(labels: LastPrayerLabels) {
       const toMidnight = (date: Date) =>
         new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
-      const todayTime = toMidnight(now);
       const yesterdayTime = toMidnight(
         new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1),
       );
       const targetTime = toMidnight(d);
 
-      const saat = d.toLocaleTimeString("tr-TR", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-
-      let tarihMetni: string;
-      if (targetTime === todayTime) {
-        tarihMetni = saat;
-      } else if (targetTime === yesterdayTime) {
-        tarihMetni = `${labels.dun}, ${saat}`;
-      } else {
-        tarihMetni = `${d.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}, ${saat}`;
-      }
+      // Bugünkü kayıt gerçek saati taşır; geçmiş kayıtlar yerel 12:00'e
+      // damgalandığı için onlarda saat değil yalnız tarih gösterilir.
+      const tarihMetni =
+        targetTime === yesterdayTime
+          ? labels.dun
+          : logTimeLabel(last.tarih, now);
 
       const eylem = last.islem < 0 ? labels.kilindi : labels.eklendi;
       return `${labels.sonIslem}: ${tarihMetni} ${last.vakit_id} ${eylem}`;
