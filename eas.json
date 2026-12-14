@@ -6,13 +6,22 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "467579317883-c3ipk8r7jv1qu4hk7erg1n7v22gi3kbo.apps.googleusercontent.com"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "467579317883-c3ipk8r7jv1qu4hk7erg1n7v22gi3kbo.apps.googleusercontent.com"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "467579317883-c3ipk8r7jv1qu4hk7erg1n7v22gi3kbo.apps.googleusercontent.com"
+      }
     }
   },
   "submit": {
