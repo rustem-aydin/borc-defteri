@@ -45,7 +45,7 @@ export function usePushUpdate() {
   return useCallback(
     /**
      * `tarih` bugünse kayıt gerçek saatle yazılır (Geçmiş'te saat ve aynı gün
-     * sırası korunur). Geçmiş bir günse o günün YEREL 12:00'ine yazılır; saat
+     * sırası korunur). Geçmiş bir günse o günün YEREL 00:00'ine yazılır; saat
      * dilimi ne olursa olsun aynı takvim gününe düşer. `tarih` yoksa bugünün anı.
      */
     async (vakit_id: string, change: number, tarih?: Date) => {

@@ -71,7 +71,7 @@ describe("useLastPrayerQuery", () => {
     expect(text).toMatch(/\d{2}[:.]\d{2}/);
   });
 
-  it("shows only 'Dün' for yesterday's record instead of its noon stamp", async () => {
+  it("shows only 'Dün' for yesterday's record instead of its midnight stamp", async () => {
     const d = new Date();
     d.setDate(d.getDate() - 1);
     mockDb.getFirstAsync.mockResolvedValue({

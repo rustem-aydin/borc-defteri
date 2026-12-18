@@ -1,11 +1,12 @@
 import { SQLiteDatabase } from "expo-sqlite";
+import { normalizeLogTimestamp } from "./date";
 import { PRAYER_KEYS } from "./prayers";
 
 export { PRAYER_KEYS };
 
-export async function migrateDbIfNeeded(db: SQLiteDatabase) {
-  const DATABASE_VERSION = 1;
+export const DATABASE_VERSION = 2;
 
+export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   let result = await db.getFirstAsync<{ user_version: number }>(
     "PRAGMA user_version",
   );
@@ -42,6 +43,26 @@ ON history_logs (vakit_id);
         "INSERT OR IGNORE INTO prayers (vakit_id, kalan_sayi) VALUES (?, ?)",
         [key, 0],
       );
+    }
+
+    currentDbVersion = 1;
+    await db.execAsync("PRAGMA user_version = 1");
+  }
+
+  if (currentDbVersion === 1) {
+    // Geçmiş kayıtlar eski sürümde yerel 12:00'ye damgalanmıştı; o günün
+    // yerel 00:00'ine çekilir. Bugünün kayıtları gerçek saatini korur.
+    const rows = await db.getAllAsync<{ id: number; tarih: string }>(
+      "SELECT id, tarih FROM history_logs",
+    );
+    for (const row of rows ?? []) {
+      const normalized = normalizeLogTimestamp(row.tarih);
+      if (normalized !== row.tarih) {
+        await db.runAsync(
+          "UPDATE history_logs SET tarih = ? WHERE id = ?",
+          [normalized, row.id],
+        );
+      }
     }
 
     await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

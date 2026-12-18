@@ -4,7 +4,9 @@ import {
   dayKey,
   dayStart,
   fromDayKey,
+  logDateLabel,
   logTimeLabel,
+  normalizeLogTimestamp,
   resolveLogTimestamp,
   toLogTimestamp,
   weekKeys,
@@ -34,12 +36,22 @@ describe("addDays", () => {
 });
 
 describe("toLogTimestamp", () => {
-  it("writes local noon so the ISO round-trip keeps the same calendar day", () => {
+  it("writes local midnight so the ISO round-trip keeps the same calendar day", () => {
     const logDate = new Date(2026, 11, 7, 23, 45);
     const iso = toLogTimestamp(logDate);
     const parsed = new Date(iso);
 
-    expect(parsed.getHours()).toBe(12);
+    expect(parsed.getHours()).toBe(0);
+    expect(parsed.getMinutes()).toBe(0);
+    expect(dayKey(parsed)).toBe("2026-12-07");
+  });
+
+  it("does not shift to the previous day near midnight", () => {
+    const parsed = new Date(
+      toLogTimestamp(new Date(2026, 11, 7, 23, 59, 59, 999)),
+    );
+
+    expect(parsed).toEqual(new Date(2026, 11, 7));
     expect(dayKey(parsed)).toBe("2026-12-07");
   });
 
@@ -67,12 +79,37 @@ describe("resolveLogTimestamp", () => {
     expect(new Date(iso).getMinutes()).toBe(5);
   });
 
-  it("writes a past day at its local noon", () => {
+  it("writes a past day at its local midnight", () => {
     const iso = resolveLogTimestamp(new Date(2026, 11, 3, 21, 45), now);
     const parsed = new Date(iso);
 
-    expect(parsed.getHours()).toBe(12);
+    expect(parsed.getHours()).toBe(0);
+    expect(parsed.getMinutes()).toBe(0);
     expect(dayKey(parsed)).toBe("2026-12-03");
+  });
+
+  it("treats the day before a just-past-midnight now as a past day", () => {
+    const justAfterMidnight = new Date(2026, 11, 8, 0, 0, 1);
+    const iso = resolveLogTimestamp(
+      new Date(2026, 11, 7, 23, 59, 59),
+      justAfterMidnight,
+    );
+    const parsed = new Date(iso);
+
+    expect(dayKey(parsed)).toBe("2026-12-07");
+    expect(parsed).toEqual(new Date(2026, 11, 7));
+  });
+
+  it("stamps today with the real clock time right after midnight", () => {
+    const justAfterMidnight = new Date(2026, 11, 8, 0, 0, 1);
+    const iso = resolveLogTimestamp(
+      dayStart(justAfterMidnight),
+      justAfterMidnight,
+    );
+
+    expect(iso).toBe(justAfterMidnight.toISOString());
+    expect(new Date(iso).getHours()).toBe(0);
+    expect(new Date(iso).getSeconds()).toBe(1);
   });
 
   it("uses the real instant when no day is given", () => {
@@ -87,6 +124,28 @@ describe("resolveLogTimestamp", () => {
   });
 });
 
+describe("normalizeLogTimestamp", () => {
+  const now = new Date(2026, 11, 7, 18, 0, 0);
+
+  it("moves a past record stamped at local noon to local midnight", () => {
+    const oldNoon = new Date(2026, 11, 3, 12, 0, 0).toISOString();
+    const normalized = normalizeLogTimestamp(oldNoon, now);
+
+    expect(new Date(normalized)).toEqual(new Date(2026, 11, 3));
+    expect(dayKey(new Date(normalized))).toBe("2026-12-03");
+  });
+
+  it("keeps today's record at its real clock time", () => {
+    const today = new Date(2026, 11, 7, 14, 5, 30).toISOString();
+
+    expect(normalizeLogTimestamp(today, now)).toBe(today);
+  });
+
+  it("leaves invalid timestamps untouched", () => {
+    expect(normalizeLogTimestamp("geçersiz", now)).toBe("geçersiz");
+  });
+});
+
 describe("logTimeLabel", () => {
   const now = new Date(2026, 11, 7, 18, 0, 0);
 
@@ -97,18 +156,19 @@ describe("logTimeLabel", () => {
     expect(label).toContain("05");
   });
 
-  it("shows only the date for a past day (its noon stamp is not a real time)", () => {
+  it("shows 00:00 for a past day", () => {
     const label = logTimeLabel(
       toLogTimestamp(new Date(2026, 11, 3, 21, 45)),
       now,
     );
 
-    expect(label).not.toContain("12");
-    expect(label).toContain("3");
-    expect(label.toLowerCase()).not.toContain(":");
+    expect(label).toBe("00:00");
+  });
 
-    const months = i18n.t("home.months") as string[];
-    expect(label).toContain(months[11]);
+  it("shows 00:00 for a legacy past record stamped at noon", () => {
+    const legacyNoon = new Date(2026, 11, 3, 12, 0, 0).toISOString();
+
+    expect(logTimeLabel(legacyNoon, now)).toBe("00:00");
   });
 
   it("treats yesterday as a past day", () => {
@@ -117,8 +177,16 @@ describe("logTimeLabel", () => {
       now,
     );
 
-    expect(label).not.toContain(":");
-    expect(label).toContain("6");
+    expect(label).toBe("00:00");
+  });
+});
+
+describe("logDateLabel", () => {
+  it("formats a past record's calendar day", () => {
+    const months = i18n.t("home.months") as string[];
+    const label = logDateLabel(toLogTimestamp(new Date(2026, 11, 3, 21, 45)));
+
+    expect(label).toBe(`3 ${months[11]}`);
   });
 });
 

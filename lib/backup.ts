@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from "expo-sqlite";
+import { normalizeLogTimestamp } from "./date";
 
 export interface BackupPrayer {
   vakit_id: string;
@@ -174,7 +175,7 @@ export async function restoreBackup(
     for (const log of payload.history) {
       await db.runAsync(
         "INSERT INTO history_logs (tarih, islem, vakit_id) VALUES (?, ?, ?)",
-        [log.tarih, log.islem, log.vakit_id],
+        [normalizeLogTimestamp(log.tarih), log.islem, log.vakit_id],
       );
     }
   });

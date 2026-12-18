@@ -1,4 +1,4 @@
-import { logTimeLabel } from "@/lib/date";
+import { dayKey, logDateLabel, logTimeLabel } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 import { useSQLiteContext } from "expo-sqlite";
 
@@ -39,12 +39,14 @@ export function useLastPrayerQuery(labels: LastPrayerLabels) {
       );
       const targetTime = toMidnight(d);
 
-      // Bugünkü kayıt gerçek saati taşır; geçmiş kayıtlar yerel 12:00'e
-      // damgalandığı için onlarda saat değil yalnız tarih gösterilir.
+      // Bugünkü kayıt gerçek saatini gösterir; geçmiş kayıtların saati o
+      // günün başlangıcıdır (00:00), bu yüzden onlarda gün adı/tarih gösterilir.
       const tarihMetni =
         targetTime === yesterdayTime
           ? labels.dun
-          : logTimeLabel(last.tarih, now);
+          : dayKey(d) === dayKey(now)
+            ? logTimeLabel(last.tarih, now)
+            : logDateLabel(last.tarih);
 
       const eylem = last.islem < 0 ? labels.kilindi : labels.eklendi;
       return `${labels.sonIslem}: ${tarihMetni} ${last.vakit_id} ${eylem}`;
