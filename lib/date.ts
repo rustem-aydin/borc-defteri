@@ -16,24 +16,17 @@ export function addDays(date: Date, days: number): Date {
 }
 
 /**
- * history_logs.tarih için yerel günün 12:00 zaman damgası.
- * ISO'ya çevrilip yeniden okunduğunda aynı yerel takvim gününe düşer.
+ * history_logs.tarih için yerel günün 00:00 zaman damgası.
+ * ISO'ya çevrilip yerel olarak yeniden okunduğunda aynı takvim gününe düşer.
  */
 export function toLogTimestamp(date: Date): string {
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-    12,
-    0,
-    0,
-  ).toISOString();
+  return dayStart(date).toISOString();
 }
 
 /**
  * history_logs.tarih değeri: bugünkü kayıt gerçek anı taşır (Geçmiş'te saat
- * ve aynı gün sırası doğru kalsın); geçmiş gün kaydı o günün yerel 12:00'ine
- * yazılır ki saat dilimi ne olursa olsun aynı takvim gününe düşsün.
+ * ve aynı gün sırası doğru kalsın); geçmiş gün kaydı o günün yerel 00:00'ine
+ * yazılır. Böylece geçmiş değişikliğin saati o günün başlangıcı olur.
  */
 export function resolveLogTimestamp(
   tarih?: Date,
@@ -45,25 +38,42 @@ export function resolveLogTimestamp(
     : toLogTimestamp(tarih);
 }
 
+/**
+ * Eski sürümlerin yerel 12:00'ye damgaladığı geçmiş kayıtları o günün yerel
+ * 00:00'ine çeker. Bugünün kayıtları gerçek anını korur; geçersiz metin
+ * olduğu gibi bırakılır.
+ */
+export function normalizeLogTimestamp(
+  tarih: string,
+  now: Date = new Date(),
+): string {
+  const date = new Date(tarih);
+  if (Number.isNaN(date.getTime())) return tarih;
+  return dayKey(date) < dayKey(now) ? toLogTimestamp(date) : tarih;
+}
+
 /** Yerel gün anahtarı: YYYY-MM-DD. */
 export function dayKey(date: Date): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
 /**
- * Geçmiş listesi zaman etiketi: bugünkü kayıtta saat ("14:05"), geçmiş
- * günde yalnız tarih ("7 Aralık"). Geçmiş kayıtlar yerel 12:00'e
- * damgalandığı için saatleri anlamlı değildir.
+ * Geçmiş listesi zaman etiketi: bugünkü kayıtta gerçek saat ("14:05"),
+ * geçmiş günde o günün başlangıç saati ("00:00"). Gün başlığı ayrıca
+ * tarihi gösterir.
  */
 export function logTimeLabel(tarih: string, now: Date = new Date()): string {
   const d = new Date(tarih);
-  if (dayKey(d) === dayKey(now)) {
-    return d.toLocaleTimeString("tr-TR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
+  const clock = dayKey(d) === dayKey(now) ? d : dayStart(d);
+  return clock.toLocaleTimeString("tr-TR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
+/** Geçmiş kayıt için takvim günü etiketi: "7 Aralık". */
+export function logDateLabel(tarih: string): string {
+  const d = new Date(tarih);
   const months = i18n.t("home.months") as string[];
   return `${d.getDate()} ${months[d.getMonth()]}`;
 }

@@ -127,7 +127,7 @@ describe("usePushUpdate", () => {
     });
   });
 
-  it("writes a backdated log at local noon of the given day", async () => {
+  it("writes a backdated log at local midnight of the given day", async () => {
     const { queryClient, wrapper } = createWrapper();
     seedCache(queryClient);
 
@@ -142,7 +142,8 @@ describe("usePushUpdate", () => {
     const written = insertCall?.[1]?.[0] as string;
     const parsed = new Date(written);
 
-    expect(parsed.getHours()).toBe(12);
+    expect(parsed.getHours()).toBe(0);
+    expect(parsed.getMinutes()).toBe(0);
     expect(parsed.getFullYear()).toBe(2020);
     expect(parsed.getMonth()).toBe(0);
     expect(parsed.getDate()).toBe(5);

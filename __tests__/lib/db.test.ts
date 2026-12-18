@@ -3,6 +3,7 @@ import { migrateDbIfNeeded, PRAYER_KEYS } from "@/lib/db";
 // Mock expo-sqlite
 const mockDb = {
   getFirstAsync: jest.fn(),
+  getAllAsync: jest.fn(),
   execAsync: jest.fn(),
   runAsync: jest.fn(),
 };
@@ -14,6 +15,7 @@ jest.mock("expo-sqlite", () => ({
 describe("lib/db", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockDb.getAllAsync.mockResolvedValue([]);
   });
 
   describe("migrateDbIfNeeded", () => {
@@ -39,17 +41,38 @@ describe("lib/db", () => {
         );
       }
 
-      // Should set version to 1
+      // Creates schema at version 1, then applies the timestamp migration to 2.
       expect(mockDb.execAsync).toHaveBeenCalledWith("PRAGMA user_version = 1");
+      expect(mockDb.execAsync).toHaveBeenCalledWith("PRAGMA user_version = 2");
     });
 
-    it("skips migration when version is already 1", async () => {
+    it("normalizes past records stamped at noon when upgrading from version 1", async () => {
       mockDb.getFirstAsync.mockResolvedValue({ user_version: 1 });
+      const pastNoon = new Date(2020, 0, 5, 12, 0, 0).toISOString();
+      const todayStamp = new Date().toISOString();
+      mockDb.getAllAsync.mockResolvedValue([
+        { id: 1, tarih: pastNoon },
+        { id: 2, tarih: todayStamp },
+      ]);
+
+      await migrateDbIfNeeded(mockDb as any);
+
+      expect(mockDb.runAsync).toHaveBeenCalledTimes(1);
+      const [sql, params] = mockDb.runAsync.mock.calls[0];
+      expect(sql).toBe("UPDATE history_logs SET tarih = ? WHERE id = ?");
+      expect(new Date(params[0] as string)).toEqual(new Date(2020, 0, 5));
+      expect(params[1]).toBe(1);
+      expect(mockDb.execAsync).toHaveBeenCalledWith("PRAGMA user_version = 2");
+    });
+
+    it("skips migration when version is already 2", async () => {
+      mockDb.getFirstAsync.mockResolvedValue({ user_version: 2 });
 
       await migrateDbIfNeeded(mockDb as any);
 
       expect(mockDb.execAsync).not.toHaveBeenCalled();
       expect(mockDb.runAsync).not.toHaveBeenCalled();
+      expect(mockDb.getAllAsync).not.toHaveBeenCalled();
     });
   });
 });
