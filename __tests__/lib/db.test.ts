@@ -46,13 +46,17 @@ describe("lib/db", () => {
       expect(mockDb.execAsync).toHaveBeenCalledWith("PRAGMA user_version = 2");
     });
 
-    it("normalizes past records stamped at noon when upgrading from version 1", async () => {
+    it("normalizes legacy noon records but keeps real clock times when upgrading from version 1", async () => {
       mockDb.getFirstAsync.mockResolvedValue({ user_version: 1 });
       const pastNoon = new Date(2020, 0, 5, 12, 0, 0).toISOString();
-      const todayStamp = new Date().toISOString();
+      const pastRealTime = new Date(2020, 0, 4, 14, 5, 30).toISOString();
+      const today = new Date();
+      today.setHours(14, 5, 30, 0);
+      const todayStamp = today.toISOString();
       mockDb.getAllAsync.mockResolvedValue([
         { id: 1, tarih: pastNoon },
-        { id: 2, tarih: todayStamp },
+        { id: 2, tarih: pastRealTime },
+        { id: 3, tarih: todayStamp },
       ]);
 
       await migrateDbIfNeeded(mockDb as any);

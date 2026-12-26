@@ -1,3 +1,4 @@
+import { addDays, dayStart } from "@/lib/date";
 import { i18n } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import type { SQLiteDatabase } from "expo-sqlite";
@@ -53,53 +54,64 @@ export function getHistoryCutoff(now = new Date()): Date {
   return cutoff;
 }
 
+/**
+ * Gün grupları takvim gününe göre YENİDEN ESKİYE sıralanır (bugün, dün,
+ * önceki günler); aynı gün içindeki kayıtlar da en yeni saatten eskiye
+ * sıralanır. Sıra, kayıtların id/eklenme sırasına bağlı değildir: dün
+ * gezinilip işaretlendikten sonra bugüne işaretlense bile bugün üstte kalır.
+ */
 function groupLogs(logs: HistoryLog[], now = new Date()): GroupedLog[] {
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
+  const today = dayStart(now);
+  const yesterday = addDays(today, -1);
   const cutoff = getHistoryCutoff(now);
 
-  const groupedMap = new Map<string, HistoryLog[]>();
+  const groups = new Map<number, GroupedLog>();
 
   logs.forEach((log) => {
-    const logDate = new Date(log.tarih);
-    logDate.setHours(0, 0, 0, 0);
+    const parsed = new Date(log.tarih);
+    if (Number.isNaN(parsed.getTime())) return;
+    const logDate = dayStart(parsed);
 
-    if (logDate < cutoff) return;
+    if (logDate.getTime() < cutoff.getTime()) return;
 
-    let groupKey: string;
-    if (logDate.getTime() === today.getTime()) groupKey = "today";
-    else if (logDate.getTime() === yesterday.getTime()) groupKey = "yesterday";
-    else groupKey = logDate.toISOString();
-
-    if (!groupedMap.has(groupKey)) groupedMap.set(groupKey, []);
-    groupedMap.get(groupKey)!.push(log);
+    const dayTime = logDate.getTime();
+    let section = groups.get(dayTime);
+    if (!section) {
+      if (dayTime === today.getTime()) {
+        section = {
+          title: `${today.getDate()} ${MONTHS[today.getMonth()]} ${DAYS[today.getDay()]}`,
+          subtitle: i18n.t("today"),
+          data: [],
+        };
+      } else if (dayTime === yesterday.getTime()) {
+        section = {
+          title: `${yesterday.getDate()} ${MONTHS[yesterday.getMonth()]} ${DAYS[yesterday.getDay()]}`,
+          subtitle: i18n.t("yesterday"),
+          data: [],
+        };
+      } else {
+        const d = new Date(dayTime);
+        section = {
+          title: `${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}`,
+          subtitle: "",
+          data: [],
+        };
+      }
+      groups.set(dayTime, section);
+    }
+    section.data.push(log);
   });
 
-  const sections: GroupedLog[] = [];
-  groupedMap.forEach((data, key) => {
-    if (key === "today") {
-      sections.push({
-        title: `${today.getDate()} ${MONTHS[today.getMonth()]} ${DAYS[today.getDay()]}`,
-        subtitle: i18n.t("today"),
-        data,
-      });
-    } else if (key === "yesterday") {
-      sections.push({
-        title: `${yesterday.getDate()} ${MONTHS[yesterday.getMonth()]} ${DAYS[yesterday.getDay()]}`,
-        subtitle: i18n.t("yesterday"),
-        data,
-      });
-    } else {
-      const d = new Date(key);
-      sections.push({
-        title: `${d.getDate()} ${MONTHS[d.getMonth()]} ${DAYS[d.getDay()]}`,
-        subtitle: "",
-        data,
-      });
-    }
+  const sections = Array.from(groups.entries())
+    .sort(([a], [b]) => b - a)
+    .map(([, section]) => section);
+
+  sections.forEach((section) => {
+    section.data.sort(
+      (a, b) =>
+        new Date(b.tarih).getTime() - new Date(a.tarih).getTime() ||
+        b.id - a.id,
+    );
   });
 
   return sections;
@@ -113,7 +125,7 @@ export const historyQueryOptions = (db: SQLiteDatabase) => ({
     const logs = await db.getAllAsync<HistoryLog>(
       `SELECT id, tarih, islem, vakit_id FROM history_logs
        WHERE tarih >= ?
-       ORDER BY id DESC`,
+       ORDER BY tarih DESC, id DESC`,
       [getHistoryCutoff().toISOString()],
     );
     return groupLogs(logs);

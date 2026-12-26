@@ -125,11 +125,9 @@ describe("resolveLogTimestamp", () => {
 });
 
 describe("normalizeLogTimestamp", () => {
-  const now = new Date(2026, 11, 7, 18, 0, 0);
-
   it("moves a past record stamped at local noon to local midnight", () => {
     const oldNoon = new Date(2026, 11, 3, 12, 0, 0).toISOString();
-    const normalized = normalizeLogTimestamp(oldNoon, now);
+    const normalized = normalizeLogTimestamp(oldNoon);
 
     expect(new Date(normalized)).toEqual(new Date(2026, 11, 3));
     expect(dayKey(new Date(normalized))).toBe("2026-12-03");
@@ -138,44 +136,54 @@ describe("normalizeLogTimestamp", () => {
   it("keeps today's record at its real clock time", () => {
     const today = new Date(2026, 11, 7, 14, 5, 30).toISOString();
 
-    expect(normalizeLogTimestamp(today, now)).toBe(today);
+    expect(normalizeLogTimestamp(today)).toBe(today);
+  });
+
+  it("keeps a past day's real clock time instead of forcing midnight", () => {
+    const realTime = new Date(2026, 11, 3, 14, 5, 30).toISOString();
+
+    expect(normalizeLogTimestamp(realTime)).toBe(realTime);
+  });
+
+  it("leaves an existing local-midnight stamp untouched", () => {
+    const midnight = toLogTimestamp(new Date(2026, 11, 3));
+
+    expect(normalizeLogTimestamp(midnight)).toBe(midnight);
   });
 
   it("leaves invalid timestamps untouched", () => {
-    expect(normalizeLogTimestamp("geçersiz", now)).toBe("geçersiz");
+    expect(normalizeLogTimestamp("geçersiz")).toBe("geçersiz");
   });
 });
 
 describe("logTimeLabel", () => {
-  const now = new Date(2026, 11, 7, 18, 0, 0);
-
-  it("shows the clock time for a record made today", () => {
-    const label = logTimeLabel(new Date(2026, 11, 7, 14, 5).toISOString(), now);
+  it("shows the stored clock time for a record made today", () => {
+    const label = logTimeLabel(new Date(2026, 11, 7, 14, 5).toISOString());
 
     expect(label).toContain("14");
     expect(label).toContain("05");
   });
 
-  it("shows 00:00 for a past day", () => {
-    const label = logTimeLabel(
-      toLogTimestamp(new Date(2026, 11, 3, 21, 45)),
-      now,
-    );
+  it("shows 00:00 for a backdated record stamped at local midnight", () => {
+    const label = logTimeLabel(toLogTimestamp(new Date(2026, 11, 3, 21, 45)));
 
     expect(label).toBe("00:00");
   });
 
-  it("shows 00:00 for a legacy past record stamped at noon", () => {
+  it("shows 00:00 for a legacy noon record after normalization", () => {
     const legacyNoon = new Date(2026, 11, 3, 12, 0, 0).toISOString();
 
-    expect(logTimeLabel(legacyNoon, now)).toBe("00:00");
+    expect(logTimeLabel(normalizeLogTimestamp(legacyNoon))).toBe("00:00");
   });
 
-  it("treats yesterday as a past day", () => {
-    const label = logTimeLabel(
-      toLogTimestamp(new Date(2026, 11, 6, 7, 0)),
-      now,
-    );
+  it("keeps a real clock time from a past day after the day rolls over", () => {
+    const stored = new Date(2026, 11, 25, 14, 5, 30).toISOString();
+
+    expect(logTimeLabel(stored)).toBe("14:05");
+  });
+
+  it("shows 00:00 for yesterday's backdated record", () => {
+    const label = logTimeLabel(toLogTimestamp(new Date(2026, 11, 6, 7, 0)));
 
     expect(label).toBe("00:00");
   });

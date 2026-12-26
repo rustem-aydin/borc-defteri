@@ -45,7 +45,7 @@ export function useLastPrayerQuery(labels: LastPrayerLabels) {
         targetTime === yesterdayTime
           ? labels.dun
           : dayKey(d) === dayKey(now)
-            ? logTimeLabel(last.tarih, now)
+            ? logTimeLabel(last.tarih)
             : logDateLabel(last.tarih);
 
       const eylem = last.islem < 0 ? labels.kilindi : labels.eklendi;
