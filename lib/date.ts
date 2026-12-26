@@ -39,17 +39,19 @@ export function resolveLogTimestamp(
 }
 
 /**
- * Eski sürümlerin yerel 12:00'ye damgaladığı geçmiş kayıtları o günün yerel
- * 00:00'ine çeker. Bugünün kayıtları gerçek anını korur; geçersiz metin
- * olduğu gibi bırakılır.
+ * Eski sürümlerin yerel 12:00'ye damgaladığı kayıtları o günün yerel 00:00'ine
+ * çeker. Gerçek saatle yazılmış kayıtlar (günü geçmiş olsa bile) korunur;
+ * geçersiz metin olduğu gibi bırakılır.
  */
-export function normalizeLogTimestamp(
-  tarih: string,
-  now: Date = new Date(),
-): string {
+export function normalizeLogTimestamp(tarih: string): string {
   const date = new Date(tarih);
   if (Number.isNaN(date.getTime())) return tarih;
-  return dayKey(date) < dayKey(now) ? toLogTimestamp(date) : tarih;
+  const isLegacyNoon =
+    date.getHours() === 12 &&
+    date.getMinutes() === 0 &&
+    date.getSeconds() === 0 &&
+    date.getMilliseconds() === 0;
+  return isLegacyNoon ? toLogTimestamp(date) : tarih;
 }
 
 /** Yerel gün anahtarı: YYYY-MM-DD. */
@@ -58,14 +60,13 @@ export function dayKey(date: Date): string {
 }
 
 /**
- * Geçmiş listesi zaman etiketi: bugünkü kayıtta gerçek saat ("14:05"),
- * geçmiş günde o günün başlangıç saati ("00:00"). Gün başlığı ayrıca
- * tarihi gösterir.
+ * Geçmiş listesi zaman etiketi: kaydın saklanan yerel saatini gösterir
+ * ("14:05"). Geçmiş güne gezinerek yazılan kayıtlar 00:00 damgalıdır; gün
+ * dönünce saklanan saat değişmez.
  */
-export function logTimeLabel(tarih: string, now: Date = new Date()): string {
+export function logTimeLabel(tarih: string): string {
   const d = new Date(tarih);
-  const clock = dayKey(d) === dayKey(now) ? d : dayStart(d);
-  return clock.toLocaleTimeString("tr-TR", {
+  return d.toLocaleTimeString("tr-TR", {
     hour: "2-digit",
     minute: "2-digit",
   });

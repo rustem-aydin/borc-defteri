@@ -1,4 +1,4 @@
-import { buildBackup, parseBackup } from "@/lib/backup";
+import { buildBackup, parseBackup, restoreBackup } from "@/lib/backup";
 import type { SQLiteDatabase } from "expo-sqlite";
 
 jest.mock("expo-sqlite", () => ({
@@ -93,6 +93,49 @@ describe("lib/backup", () => {
           }),
         ),
       ).toThrow(/islem/);
+    });
+  });
+
+  describe("restoreBackup", () => {
+    const makeDb = () => {
+      const runAsync = jest.fn().mockResolvedValue(undefined);
+      const db = {
+        runAsync,
+        withTransactionAsync: jest.fn(async (fn: () => Promise<void>) => {
+          await fn();
+        }),
+      };
+      return { db: db as unknown as SQLiteDatabase, runAsync };
+    };
+
+    it("eski 12:00 kayıtlarını 00:00'a çeker ama gerçek saatli kayıtları korur", async () => {
+      const { db, runAsync } = makeDb();
+      const legacyNoon = new Date(2026, 11, 7, 12, 0, 0).toISOString();
+      const pastRealTime = new Date(2026, 11, 6, 14, 5, 30).toISOString();
+      const backdatedMidnight = new Date(2026, 11, 5).toISOString();
+      const payload = {
+        ...validPayload,
+        history: [
+          { tarih: legacyNoon, islem: -1, vakit_id: "sabah" },
+          { tarih: pastRealTime, islem: 1, vakit_id: "ogle" },
+          { tarih: backdatedMidnight, islem: -1, vakit_id: "yatsi" },
+        ],
+      };
+
+      const result = await restoreBackup(
+        db,
+        parseBackup(JSON.stringify(payload)),
+      );
+
+      expect(result.history).toBe(3);
+      const inserts = runAsync.mock.calls.filter((call) =>
+        String(call[0]).startsWith("INSERT INTO history_logs"),
+      );
+      expect(inserts.map((call) => call[1][0])).toEqual([
+        new Date(2026, 11, 7).toISOString(),
+        pastRealTime,
+        backdatedMidnight,
+      ]);
     });
   });
 
